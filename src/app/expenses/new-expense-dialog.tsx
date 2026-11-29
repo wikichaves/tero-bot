@@ -18,7 +18,11 @@ export function NewExpenseDialog({ properties, currency }: { properties: Propert
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const uploaded = useRef<string | null>(null);
+  const submissionId = useRef<string | null>(null);
   async function submit(formData: FormData) {
+    if (busy) return;
+    submissionId.current ??= crypto.randomUUID();
+    formData.set("submission_id", submissionId.current);
     setBusy(true); setError(null);
     try {
       const file = formData.get("receipt_file");
@@ -31,11 +35,11 @@ export function NewExpenseDialog({ properties, currency }: { properties: Propert
       formData.delete("receipt_file");
       if (uploaded.current) formData.set("receipt_path", uploaded.current);
       await createExpense(formData);
-      uploaded.current = null; setOpen(false);
+      uploaded.current = null; submissionId.current = null; setOpen(false);
     } catch { setError("saveFailed"); }
     finally { setBusy(false); }
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(null); uploaded.current = null; } }}>
+  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(null); uploaded.current = null; submissionId.current = null; } }}>
     <DialogTrigger render={<Button />}>{t("title")}</DialogTrigger>
     <DialogContent mobileSheet className="sm:max-w-2xl">
       <form onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)); }} className="grid gap-4">

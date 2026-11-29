@@ -44,17 +44,31 @@ async function countryForExpense(formData: FormData) {
 
 export async function createExpense(formData: FormData) {
   const profile = await requireRole(["admin", "gestor"]);
+  const submissionId = z.uuid().parse(formData.get("submission_id"));
+  // source_message_id is already UNIQUE; this also arbitrates concurrent retries.
+  const submissionKey = `web:${profile.id}:${submissionId}`;
+  const db = createAdminClient();
+  const allowed = await getAllowedPropertyIds(profile);
+  async function previousSubmission() {
+    const { data, error } = await db.from("expenses").select("id, property_id")
+      .eq("source_message_id", submissionKey).maybeSingle();
+    if (error) throw new Error("No se pudo verificar el gasto.");
+    if (data && !canAccessExpense(data.property_id, allowed)) throw new Error("Expense unavailable");
+    return data;
+  }
+  if (await previousSubmission()) { revalidatePath("/expenses"); return; }
   const values = expenseValues(formData);
-  if (!canAccessExpense(values.property_id, await getAllowedPropertyIds(profile))) throw new Error("Unauthorized property");
+  if (!canAccessExpense(values.property_id, allowed)) throw new Error("Unauthorized property");
   const receiptPath = optional(formData.get("receipt_path"));
   if (receiptPath && !await verifiedReceiptPath(receiptPath, profile.id)) throw new Error("Invalid receipt");
-  const { error } = await createAdminClient().from("expenses").insert({
+  const { error } = await db.from("expenses").insert({
     country: await countryForExpense(formData),
     ...values,
     ...(receiptPath ? { receipt_url: receiptUrlForPath(receiptPath) } : {}),
-    source: "manual", recorded_by: profile.id, review_status: "pending_review",
+    source: "manual", source_message_id: submissionKey,
+    recorded_by: profile.id, review_status: "pending_review",
   });
-  if (error) throw new Error("No se pudo guardar el gasto.");
+  if (error && !(error.code === "23505" && await previousSubmission())) throw new Error("No se pudo guardar el gasto.");
   revalidatePath("/expenses");
 }
 
