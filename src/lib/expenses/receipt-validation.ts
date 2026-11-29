@@ -39,3 +39,15 @@ export function receiptPathFromUrl(url: string | null): string | null {
   const telegram = /^[0-9a-f-]+\/telegram--?\d+-\d+$/.test(path);
   return web || telegram ? path : null;
 }
+
+/** Storage info() returns V2 top-level camelCase fields, unlike list(). */
+export function receiptObjectMetadata(info: {
+  size?: unknown;
+  contentType?: unknown;
+  metadata?: { size?: unknown; mimetype?: unknown };
+} | null) {
+  return {
+    size: Number(info?.size ?? info?.metadata?.size),
+    type: String(info?.contentType ?? info?.metadata?.mimetype ?? ""),
+  };
+}
