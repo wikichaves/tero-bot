@@ -1454,7 +1454,7 @@
   },
   "newExpenseDialog": {
     "title": "Cargar gasto",
-    "description": "Mandale una foto del ticket al WhatsApp de tero.bot y aparece acá para revisar.",
+    "description": "Registrá el gasto y adjuntá una foto o PDF del comprobante.",
     "fields": {
       "date": "Fecha",
       "vendor": "Comercio",
@@ -1643,5 +1643,20 @@
       "noPets": "No se admiten mascotas"
     },
     "petPolicy": "Se admite máximo una mascota por familia a un costo extra de $10 USD por noche"
+  },
+  "expenseReceipt": {
+    "label": "Comprobante",
+    "help": "PDF, JPG o PNG de hasta 10 MB. Un archivo por gasto. Si cargás un archivo, se mostrará en lugar del enlace.",
+    "view": "Ver comprobante",
+    "attach": "Adjuntar comprobante",
+    "replace": "Reemplazar comprobante",
+    "uploading": "Guardando…",
+    "saved": "Comprobante adjunto.",
+    "chooseFile": "Elegí un archivo para adjuntar.",
+    "invalidFile": "Usá un PDF, JPG o PNG válido de hasta 10 MB.",
+    "unavailable": "No tenés acceso a este gasto o ya no existe.",
+    "uploadFailed": "No se pudo subir el comprobante. Intentá de nuevo.",
+    "saveFailed": "No se pudo guardar. Tus datos siguen en el formulario; intentá de nuevo.",
+    "changed": "El gasto cambió mientras subías el archivo. Recargá la página antes de intentar de nuevo."
   }
 }
