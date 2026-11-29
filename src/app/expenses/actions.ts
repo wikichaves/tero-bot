@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { getActiveCountry } from "@/lib/country";
+import { getAllowedPropertyIds } from "@/lib/auth/scope";
+import { canAccessExpense } from "@/lib/expenses/receipt-validation";
+import { accessibleExpense, verifiedReceiptPath } from "@/lib/expenses/receipts";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const optional = (value: FormDataEntryValue | null) => {
@@ -41,9 +44,13 @@ async function countryForExpense(formData: FormData) {
 
 export async function createExpense(formData: FormData) {
   const profile = await requireRole(["admin", "gestor"]);
+  const values = expenseValues(formData);
+  if (!canAccessExpense(values.property_id, await getAllowedPropertyIds(profile))) throw new Error("Unauthorized property");
+  const receiptPath = optional(formData.get("receipt_path"));
+  if (receiptPath && !await verifiedReceiptPath(receiptPath, profile.id)) throw new Error("Invalid receipt");
   const { error } = await createAdminClient().from("expenses").insert({
     country: await countryForExpense(formData),
-    ...expenseValues(formData),
+    ...values, receipt_path: receiptPath,
     source: "manual", recorded_by: profile.id, review_status: "pending_review",
   });
   if (error) throw new Error("No se pudo guardar el gasto.");
@@ -51,11 +58,16 @@ export async function createExpense(formData: FormData) {
 }
 
 export async function updateExpense(id: string, formData: FormData) {
-  await requireRole(["admin", "gestor"]);
+  const profile = await requireRole(["admin", "gestor"]);
+  const expense = await accessibleExpense(id, profile);
+  if (!expense) throw new Error("Expense unavailable");
   const values: Partial<ReturnType<typeof expenseValues>> = expenseValues(formData);
-  // The edit form has no receipt field: completing a draft must keep its ticket.
-  if (!formData.has("receipt_url")) delete values.receipt_url;
-  const { error } = await createAdminClient().from("expenses").update({ ...values, country: await countryForExpense(formData) }).eq("id", id);
+  // The inline edit form omits these fields; preserve their existing values.
+  for (const key of ["receipt_url", "property_id", "payment_method"] as const) {
+    if (!formData.has(key)) delete values[key];
+  }
+  if (values.property_id !== undefined && !canAccessExpense(values.property_id, await getAllowedPropertyIds(profile))) throw new Error("Unauthorized property");
+  const { error } = await createAdminClient().from("expenses").update({ ...values, country: formData.has("property_id") ? await countryForExpense(formData) : expense.country }).eq("id", id);
   if (error) throw new Error("No se pudo actualizar el gasto.");
   revalidatePath("/expenses");
 }
