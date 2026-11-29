@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { getActiveCountry } from "@/lib/country";
 import { getAllowedPropertyIds } from "@/lib/auth/scope";
-import { canAccessExpense } from "@/lib/expenses/receipt-validation";
+import { canAccessExpense, receiptUrlForPath } from "@/lib/expenses/receipt-validation";
 import { accessibleExpense, verifiedReceiptPath } from "@/lib/expenses/receipts";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -50,7 +50,8 @@ export async function createExpense(formData: FormData) {
   if (receiptPath && !await verifiedReceiptPath(receiptPath, profile.id)) throw new Error("Invalid receipt");
   const { error } = await createAdminClient().from("expenses").insert({
     country: await countryForExpense(formData),
-    ...values, receipt_path: receiptPath,
+    ...values,
+    ...(receiptPath ? { receipt_url: receiptUrlForPath(receiptPath) } : {}),
     source: "manual", recorded_by: profile.id, review_status: "pending_review",
   });
   if (error) throw new Error("No se pudo guardar el gasto.");

@@ -24,3 +24,18 @@ export function ownsReceiptPath(path: string, profileId: string): boolean {
 export function canAccessExpense(propertyId: string | null, allowedIds: string[] | null): boolean {
   return allowedIds === null || (propertyId !== null && allowedIds.includes(propertyId));
 }
+
+export function receiptUrlForPath(path: string): string {
+  return `/api/expenses/receipt?path=${encodeURIComponent(path)}`;
+}
+
+/** Only the application's own private links contain storage paths. */
+export function receiptPathFromUrl(url: string | null): string | null {
+  if (!url?.startsWith("/api/expenses/receipt?")) return null;
+  const params = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+  const path = params.get("path");
+  if (!path) return null;
+  const web = /^web\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|png)$/.test(path);
+  const telegram = /^[0-9a-f-]+\/telegram--?\d+-\d+$/.test(path);
+  return web || telegram ? path : null;
+}

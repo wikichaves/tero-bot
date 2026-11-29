@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accessibleExpense, verifiedReceiptPath } from "@/lib/expenses/receipts";
-import { RECEIPT_BUCKET, RECEIPT_TYPES, validReceiptMetadata } from "@/lib/expenses/receipt-validation";
+import { RECEIPT_BUCKET, RECEIPT_TYPES, receiptUrlForPath, validReceiptMetadata } from "@/lib/expenses/receipt-validation";
 
 export async function prepareExpenseReceiptUpload(input: { type: string; size: number; expenseId?: string }) {
   const profile = await requireRole(["admin", "gestor"]);
@@ -20,18 +20,19 @@ export async function prepareExpenseReceiptUpload(input: { type: string; size: n
   return { path: data.path, token: data.token };
 }
 
-export async function attachExpenseReceipt(id: string, path: string, previousPath: string | null) {
+export async function attachExpenseReceipt(id: string, path: string, previousUrl: string | null) {
   const profile = await requireRole(["admin", "gestor"]);
   if (!z.uuid().safeParse(id).success) return { error: "unavailable" as const };
   const expense = await accessibleExpense(id, profile);
   if (!expense) return { error: "unavailable" as const };
+  const receiptUrl = receiptUrlForPath(path);
   // A retry after a lost response is idempotent.
-  if (expense.receipt_path === path) return { ok: true as const };
-  if (expense.receipt_path !== previousPath) return { error: "changed" as const };
+  if (expense.receipt_url === receiptUrl) return { ok: true as const };
+  if (expense.receipt_url !== previousUrl) return { error: "changed" as const };
   if (!await verifiedReceiptPath(path, profile.id)) return { error: "invalidFile" as const };
-  let query = createAdminClient().from("expenses").update({ receipt_path: path })
+  let query = createAdminClient().from("expenses").update({ receipt_url: receiptUrl })
     .eq("id", id);
-  query = previousPath === null ? query.is("receipt_path", null) : query.eq("receipt_path", previousPath);
+  query = previousUrl === null ? query.is("receipt_url", null) : query.eq("receipt_url", previousUrl);
   // Also reject a concurrent reassignment after the authorization check.
   query = expense.property_id === null ? query.is("property_id", null) : query.eq("property_id", expense.property_id);
   const { data, error } = await query.select("id").maybeSingle();

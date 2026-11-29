@@ -41,3 +41,13 @@ test("admin sees unassigned expenses, scoped managers cannot attach across prope
   assert.equal(canAccessExpense(other, [owner]), false);
   assert.equal(canAccessExpense(owner, []), false);
 });
+
+test("internal receipt URLs round trip and reject arbitrary storage keys", async () => {
+  const { receiptUrlForPath, receiptPathFromUrl } = await import("../src/lib/expenses/receipt-validation");
+  for (const path of [`web/${owner}/${other}.pdf`, `${owner}/telegram--123-456`]) {
+    assert.equal(receiptPathFromUrl(receiptUrlForPath(path)), path);
+  }
+  for (const url of [null, "https://evil.example/api/expenses/receipt?path=anything", "/api/expenses/receipt?path=../../secret", "/api/expenses/receipt?path=other-bucket/key", "/api/expenses/receipt?id=" + owner]) {
+    assert.equal(receiptPathFromUrl(url), null);
+  }
+});

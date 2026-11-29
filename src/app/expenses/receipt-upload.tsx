@@ -32,7 +32,7 @@ export function ReceiptFileInput({ disabled, onChange }: { disabled?: boolean; o
   </div>;
 }
 
-export function ExpenseReceiptUpload({ expenseId, receiptPath, hasReceipt }: { expenseId: string; receiptPath: string | null; hasReceipt: boolean }) {
+export function ExpenseReceiptUpload({ expenseId, receiptUrl, hasReceipt }: { expenseId: string; receiptUrl: string | null; hasReceipt: boolean }) {
   const t = useTranslations("expenseReceipt");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function ExpenseReceiptUpload({ expenseId, receiptPath, hasReceipt }: { e
         if (result.error) { setError(result.error); return; }
         uploaded.current = result.path!;
       }
-      const result = await attachExpenseReceipt(expenseId, uploaded.current, receiptPath);
+      const result = await attachExpenseReceipt(expenseId, uploaded.current, receiptUrl);
       if (result.error) { setError(result.error); return; }
       uploaded.current = null; form.reset(); setSuccess(true);
     } catch { setError("uploadFailed"); }

@@ -1,6 +1,6 @@
 # Web expense receipts
 
-The expenses page supports a single private PDF, JPEG or PNG (maximum 10 MiB) per expense. New expenses upload before saving; existing expenses have a separate attach/replace form that only changes `receipt_path`. The existing URL field remains supported; an uploaded file takes precedence.
+The expenses page supports a single private PDF, JPEG or PNG (maximum 10 MiB) per expense. New expenses upload before saving; existing expenses have a separate attach/replace form that only changes `receipt_url`. The existing `receipt_url` stores a durable internal link (the same pattern as Telegram); external URLs remain supported. If an older installation has `receipt_path`, it is read as a fallback without requiring that column.
 
 ## Storage and authorization
 
@@ -9,18 +9,12 @@ The expenses page supports a single private PDF, JPEG or PNG (maximum 10 MiB) pe
 - Each web upload uses a random `web/<authenticated-profile-id>/<uuid>.<extension>` key.
 - Issuance and attachment require admin/gestor. Existing expense access and property assignments are checked again on completion. Scoped managers cannot access unassigned expenses.
 - Completion validates path ownership, stored MIME/size and file signature. A compare-and-set guards concurrent replacement or reassignment. Retrying the same attached path is idempotent.
-- `/api/expenses/receipt?id=<expense-id>` authorizes access before returning a one-minute signed redirect with `private, no-store`. Existing Telegram links resolve through their expense row. No bot changes.
+- `/api/expenses/receipt?path=<storage-key>` authorizes access before returning a one-minute signed redirect with `private, no-store`. Existing Telegram links resolve through their expense row. No bot changes.
 - Failed uploads/saves leave the previous receipt intact. Replaced and abandoned objects are retained (no automatic garbage collection in this change).
 
 ## Deploy
 
-Ensure `receipt_path` exists before rollout. For an older database, apply only:
-
-```
-npm run db:apply -- --section "Web expense receipt attachments"
-```
-
-The section is an idempotent `ADD COLUMN IF NOT EXISTS`; no existing data is rewritten. The bucket already belongs to the `Telegram expense receipts` schema section.
+No database migration is needed. Reuses `receipt_url` and the existing private bucket from the `Telegram expense receipts` schema section. Do not apply unrelated local schema changes.
 
 ## Checks
 

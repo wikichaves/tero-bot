@@ -7,7 +7,7 @@ import { canAccessExpense, ownsReceiptPath, receiptMatchesContent, RECEIPT_BUCKE
 export async function accessibleExpense(id: string, profile: Profile) {
   const allowed = await getAllowedPropertyIds(profile);
   const { data, error } = await createAdminClient().from("expenses")
-    .select("id, property_id, country, receipt_path, receipt_url")
+    .select("*")
     .eq("id", id).maybeSingle();
   if (error || !data || !canAccessExpense(data.property_id, allowed)) return null;
   return data;

@@ -1722,6 +1722,3 @@ grant execute on function public.reorder_properties(uuid[]) to authenticated;
 alter table public.properties add column if not exists bedrooms integer check (bedrooms between 0 and 100);
 alter table public.properties add column if not exists pets_allowed boolean;
 alter table public.properties add column if not exists floors integer check (floors in (1, 2));
-
--- ─── Web expense receipt attachments ─────────────────────────────────────
-alter table public.expenses add column if not exists receipt_path text;
