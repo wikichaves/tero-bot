@@ -51,3 +51,12 @@ test("internal receipt URLs round trip and reject arbitrary storage keys", async
     assert.equal(receiptPathFromUrl(url), null);
   }
 });
+
+test("storage info V2 top-level fields are authoritative, with legacy metadata fallback", async () => {
+  const { receiptObjectMetadata } = await import("../src/lib/expenses/receipt-validation");
+  assert.deepEqual(receiptObjectMetadata({ size: 344797, contentType: "application/pdf", metadata: {} }), { size: 344797, type: "application/pdf" });
+  assert.deepEqual(receiptObjectMetadata({ size: 99, contentType: "text/html", metadata: { size: 1, mimetype: "application/pdf" } }), { size: 99, type: "text/html" });
+  assert.deepEqual(receiptObjectMetadata({ metadata: { size: 100, mimetype: "image/jpeg" } }), { size: 100, type: "image/jpeg" });
+  const missing = receiptObjectMetadata(null);
+  assert.equal(validReceiptMetadata(missing.type, missing.size), false);
+});
