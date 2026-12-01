@@ -42,7 +42,7 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
             const next = i < days.length-1 && !monthBoundary(days[i+1]) && ["reservation", "block"].includes(statusFor(days[i+1]));
             const rate = rates.find(r => r.property_id === p.id && overlaps(r.start_date, r.end_date, day));
             const label = `${p.name} · ${day}: ${t(status)}${rate ? ` · ${money(Number(rate.amount),rate.currency)}` : ""}`;
-            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${monthBoundary(day) ? "border-l-4 border-l-background" : ""} ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`flex h-8 items-center justify-center px-0.5 ${occupied ? `bg-foreground text-background ${!previous ? "ml-0.5 rounded-l-md border-l" : ""} ${!next ? "mr-0.5 rounded-r-md border-r" : ""}` : status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{occupied ? (!previous ? "—" : "") : status === "unknown" ? "?" : rate ? <span>${Number(rate.amount).toLocaleString(locale)}{multipleCurrencies && <span className="block text-[9px]">{rate.currency}</span>}</span> : "·"}</span></div></td>;
+            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${monthBoundary(day) ? "border-l-4 border-l-background" : ""} ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`flex h-8 items-center justify-center px-0.5 ${occupied ? `bg-foreground text-background ${!previous ? "ml-0.5 rounded-l-md border-l" : ""} ${!next ? "mr-0.5 rounded-r-md border-r" : ""}` : status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{occupied ? (!previous ? "—" : "") : rate ? <span>${Number(rate.amount).toLocaleString(locale)}{multipleCurrencies && <span className="block text-[9px]">{rate.currency}</span>}</span> : status === "unknown" ? "?" : "·"}</span></div></td>;
           })}
         </tr>)}</tbody>
       </table>
@@ -58,4 +58,4 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
       <p className="text-xs text-muted-foreground">{t("totalNote")}</p>
     </div>}
   </section>;
-}
+                    }
