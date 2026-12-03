@@ -329,7 +329,11 @@ export async function assertServiceWindow(to: string): Promise<void> {
   if (!conversation) throw new Error("WhatsApp template required: no inbound conversation");
   const { data: inbound, error: inboundError } = await admin.from("whatsapp_messages")
     .select("raw").eq("conversation_id", conversation.id).eq("direction", "inbound")
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    // whatsapp_messages uses sent_at as its server timestamp; there is no
+    // created_at column. Ordering by the nonexistent column makes Supabase
+    // reject the query, so every free-form reply fails service-window
+    // validation (including the recovery error fallback).
+    .order("sent_at", { ascending: false }).limit(1).maybeSingle();
   if (inboundError) throw new Error("Cannot verify WhatsApp service window");
   if (!serviceWindowOpen(inboundEventTime(inbound?.raw))) {
     throw new Error("WhatsApp template required: customer service window closed");
