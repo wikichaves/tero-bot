@@ -1454,7 +1454,7 @@
   },
   "newExpenseDialog": {
     "title": "Add expense",
-    "description": "Send a photo of the receipt to tero.bot on WhatsApp and it will appear here for review.",
+    "description": "Record an expense and attach a receipt photo or PDF.",
     "fields": {
       "date": "Date",
       "vendor": "Vendor",
@@ -1643,5 +1643,20 @@
       "noPets": "No pets allowed"
     },
     "petPolicy": "A maximum of one pet per family is allowed at an extra cost of $10 USD per night"
+  },
+  "expenseReceipt": {
+    "label": "Receipt",
+    "help": "PDF, JPG or PNG up to 10 MB. One file per expense. An uploaded file is shown instead of the link.",
+    "view": "View receipt",
+    "attach": "Attach receipt",
+    "replace": "Replace receipt",
+    "uploading": "Saving…",
+    "saved": "Receipt attached.",
+    "chooseFile": "Choose a file to attach.",
+    "invalidFile": "Use a valid PDF, JPG or PNG up to 10 MB.",
+    "unavailable": "You cannot access this expense or it no longer exists.",
+    "uploadFailed": "Could not upload the receipt. Please try again.",
+    "saveFailed": "Could not save. Your entries are still in the form; please try again.",
+    "changed": "The expense changed while you were uploading. Reload the page before trying again."
   }
 }
