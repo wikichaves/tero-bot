@@ -6,6 +6,10 @@ Código preparado para revisión; **no conectado a una ruta, cron, interfaz, sin
 
 No se modifica la integración Tuya existente. No se cambian esquemas, reservas, permisos, ajustes de cerraduras ni mensajes. No hay dependencias nuevas.
 
+### Modalidad actual: bajo pedido
+
+La operación TTLock se mantiene **on demand**, por pedido explícito del operador. No conectar estas funciones a reservas, cron ni envío automático; no establecer horarios predeterminados mientras el operador los evalúa. El planner sigue siendo una simulación opcional: cada pedido que necesite una vigencia debe aportar sus horarios explícitos o datos verificados de la reserva, y rechazar datos faltantes. Bajo pedido no significa acceso permanente ni autoriza crear PINs o abrir cerraduras. Publicar este código para revisión no activa una interfaz operativa ni un despliegue.
+
 ## Mapeo explícito
 
 Los dos módulos son del **portón común**, no de las puertas de cada casa:
@@ -89,7 +93,7 @@ La batería cubre el contrato HTTP y de permisos por ID, redacción, timeout del
 ## Pendientes antes de activar accesos
 
 1. Revisar y aprobar la publicación/despliegue; provisionar secretos de servidor y su renovación. Mantener la primera activación en consulta. No existe envío automático en este código.
-2. Confirmar horarios de check-in/check-out, excepciones y tratamiento de reservas existentes/cambios. Verificar una reserva real por ruta admin antes de cualquier prueba de escritura.
+2. Mantener la modalidad bajo pedido. Para una futura simulación puntual, confirmar la vigencia explícita y verificar la reserva real por ruta admin antes de cualquier prueba de escritura. La política general de check-in/check-out, excepciones y tratamiento automático de reservas/cambios queda diferida; no bloquear consultas por no haberla definido ni inventarla.
 3. Instalar el G2 en Wi-Fi de 2,4 GHz, cerca del portón. Vincular con la cuenta correcta y verificar que ambos módulos aparecen asociados con señal/actualización reciente. La asociación cloud no sustituye la prueba física.
 4. Con autorización específica, persona presente y llave física a mano, probar un PIN temporal común: entrada, salida, inicio y vencimiento en ambos módulos. Coordinar salida de emergencia con instalador: hoy ambos lados requieren PIN/huella, por lo que no se debe depender únicamente del software.
 5. Antes de automatizar, diseñar persistencia protegida y reconciliación de programación parcial, cancelación, modificación de fechas, expiración y revocación. Si solo una mitad acepta el código, **nunca marcar listo ni entregar al huésped**. Reportar parcial y resolverlo con autorización; no asumir una escritura atómica entre los dos módulos.
