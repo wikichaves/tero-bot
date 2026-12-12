@@ -1,3 +1,4 @@
+import { AvailabilityViews } from '../availability/views';
 import { createHash } from 'node:crypto';
 import { getTranslations } from 'next-intl/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -99,6 +100,7 @@ export default async function InmobiliariaPage({
       <p className="text-sm uppercase tracking-widest text-muted-foreground">{t('eyebrow')}</p>
       <h1 className="mt-3 text-4xl font-semibold">{t('title')}</h1>
       <p className="mt-3 text-muted-foreground">{t('description')}</p>
+      <div className="mt-6"><AvailabilityViews params={p} active="search" /></div>
       <SearchForm key={`${checkIn}-${checkOut}-${guests}-${infants}-${commission}-${pet}`}
         initial={initial}
         results={options} error={error} warning={warning} />
