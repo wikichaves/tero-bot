@@ -1,7 +1,8 @@
 export type Season = { start: string; end: string; nightlyRate: number; currency?: string };
 export type Stay = { checkIn: string; checkOut: string };
 export type QuoteBreakdown = Season & { nights: number };
-export type Quote = { nights: number; total: number; agencyCommission: number; ownerNet: number; breakdown: QuoteBreakdown[] };
+export type Quote = { nights: number; subtotal?: number; discountPct?: number; discount?: number; total: number; agencyCommission: number; ownerNet: number; breakdown: QuoteBreakdown[] };
+export type DiscountPolicy = { weeklyDiscountPct?: number; fortnightDiscountPct?: number };
 
 function utcDate(value: string) { return new Date(`${value}T00:00:00Z`); }
 export function validDate(value: string) {
@@ -28,10 +29,22 @@ export function splitSeasonNights(stay: Stay, seasons: Season[]) {
   if (result.reduce((sum, part) => sum + part.nights, 0) !== totalNights) throw new Error('No rate for every night of stay');
   return result;
 }
-export function quote(stay: Stay, seasons: Season[], agencyRate = 0.155) {
+export function quote(stay: Stay, seasons: Season[], agencyRate = 0.155, policy: DiscountPolicy = {}) {
   if (!Number.isFinite(agencyRate) || agencyRate < 0 || agencyRate > 1) throw new Error('Invalid agency rate');
+  const weekly = policy.weeklyDiscountPct ?? 0;
+  const fortnight = policy.fortnightDiscountPct ?? 0;
+  if ([weekly, fortnight].some(pct => !Number.isFinite(pct) || pct < 0 || pct > 100)) {
+    throw new Error('Invalid discount policy');
+  }
   const breakdown = splitSeasonNights(stay, seasons);
-  const total = breakdown.reduce((sum, part) => sum + part.nights * part.nightlyRate, 0);
-  const commission = Math.round(total * agencyRate * 100) / 100;
-  return { nights: nights(stay), total: Math.round(total * 100) / 100, agencyCommission: commission, ownerNet: Math.round((total - commission) * 100) / 100, breakdown } satisfies Quote;
+  const stayNights = nights(stay);
+  const subtotal = Math.round(breakdown.reduce((sum, part) => sum + part.nights * part.nightlyRate, 0) * 100) / 100;
+  const discountPct = stayNights >= 14 ? fortnight : stayNights >= 7 ? weekly : 0;
+  const discount = Math.round(subtotal * discountPct) / 100;
+  const total = Math.round((subtotal - discount) * 100) / 100;
+  const agencyCommission = Math.round(total * agencyRate * 100) / 100;
+  return {
+    nights: stayNights, subtotal, discountPct, discount, total, agencyCommission,
+    ownerNet: Math.round((total - agencyCommission) * 100) / 100, breakdown,
+  } satisfies Quote;
 }
