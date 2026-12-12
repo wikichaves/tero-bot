@@ -1792,6 +1792,8 @@
       "dialogDescription": "Choose the options to share. The PDF includes final prices, photos and approximate location, without owner payouts or direct owner contact details.",
       "agency": "Agency name (optional)",
       "contact": "Your contact details (optional)",
+      "phone": "Contact phone (optional)",
+      "phoneValue": "Phone: {phone}",
       "recipient": "Prepared for (optional)",
       "neutralNames": "Use neutral house names",
       "neutralHint": "Hides the properties’ commercial names. No owner links or contact details are included.",

@@ -1792,6 +1792,8 @@
       "dialogDescription": "Elegí las opciones que querés compartir. El PDF muestra precios finales, fotos y ubicación aproximada, sin el neto del propietario ni datos de contacto directo.",
       "agency": "Nombre de la inmobiliaria (opcional)",
       "contact": "Tu contacto para consultas (opcional)",
+      "phone": "Teléfono de contacto (opcional)",
+      "phoneValue": "Tel. {phone}",
       "recipient": "Preparado para (opcional)",
       "neutralNames": "Usar nombres neutros para las casas",
       "neutralHint": "Oculta el nombre comercial de las propiedades. No se incluyen links ni datos del propietario.",
