@@ -1,0 +1,11 @@
+.plans { display: flex; flex-direction: column; align-items: center; gap: 24px; margin-top: 24px; }
+.plans figure { width: 100%; max-width: 260px; }
+.plans svg { display: block; width: 100%; height: auto; overflow: visible; }
+.plans text { font-family: var(--font-geist-mono), monospace; font-size: 14px; fill: var(--foreground); text-anchor: middle; }
+.plans :global(.layout-small) { font-size: 12px; }
+.plans :global(.layout-bedroom) { fill: var(--muted); }
+.plans :global(.layout-bath), .plans :global(.layout-toilet), .plans :global(.layout-balcony) { fill: var(--accent); }
+.plans :global(.layout-social) { fill: var(--background); }
+.plans :global(.layout-shell), .plans :global(.layout-wall), .plans :global(.layout-stair) { fill: none; stroke: var(--foreground); stroke-width: 1.5; }
+.plans :global(.layout-shell) { stroke-width: 2; }
+.plans :global(.layout-stair) { stroke-width: 1; }
