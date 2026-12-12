@@ -23,20 +23,20 @@ export default function SearchForm({
   };
   // Share the displayed quote, not unsaved form edits.
   const shareHref = availabilityUrl(initial);
-  const inputClass = 'mt-2 block w-full rounded border p-2';
+  const inputClass = 'mt-2 block h-11 w-full min-w-0 rounded border p-2';
+  const fieldClass = 'grid min-w-0 row-span-2 grid-rows-subgrid gap-y-0';
 
   return <>
     <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-2 lg:grid-cols-5">
-      <label>{t('checkIn')}<input required type="date" value={form.checkIn}
+      <label className={fieldClass}><span>{t('checkIn')}</span><input required type="date" value={form.checkIn}
         onChange={e => setForm({ ...form, checkIn: e.target.value })} className={inputClass} /></label>
-      <label>{t('checkOut')}<input required type="date" value={form.checkOut}
+      <label className={fieldClass}><span>{t('checkOut')}</span><input required type="date" value={form.checkOut}
         onChange={e => setForm({ ...form, checkOut: e.target.value })} className={inputClass} /></label>
-      <label>{t('guests')}<input required type="number" min="1" max="16" step="1" value={form.guests}
+      <label className={fieldClass}><span>{t('guests')}</span><input required type="number" min="1" max="16" step="1" value={form.guests}
         onChange={e => setForm({ ...form, guests: Number(e.target.value) })} className={inputClass} /></label>
-      <label>{t('infants')}<input required type="number" min="0" step="1" value={form.infants}
-        aria-describedby="infants-help" onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} />
-        <span id="infants-help" className="mt-1 block text-xs text-muted-foreground">{t('infantsHelp')}</span></label>
-      <label>{t('commissionLabel')}<input required type="number" min="0" max="100" step="0.01" value={form.commission}
+      <label className={fieldClass}><span>{t('infants')}</span><input required type="number" min="0" step="1" value={form.infants}
+        onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} /></label>
+      <label className={fieldClass}><span>{t('commissionLabel')}</span><input required type="number" min="0" max="100" step="0.01" value={form.commission}
         onChange={e => setForm({ ...form, commission: Number(e.target.value) })} className={inputClass} /></label>
       <div className="col-span-full">
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.pet}
@@ -56,7 +56,6 @@ export default function SearchForm({
       {results.map(o => <article key={o.houses.map(h => h.id).join('-')} className="rounded-2xl border p-6">
         <h2 className="text-xl font-semibold">{t(o.houses.length === 1 ? 'single' : 'pair')}</h2>
         {o.houses.some(h => h.demo_only) && <p className="mt-2 text-xs uppercase text-muted-foreground">{t('demo')}</p>}
-        {o.houses.some(h => !h.availabilityConfirmed) && <p className="mt-2 rounded border border-dashed p-2 text-sm">{t('unconfirmed')}</p>}
         {o.houses.map(h => <div key={h.id} className="mt-4">
           <PropertyThumb propertyId={h.property_id} size="cover" alt={h.display_name} />
           <p className="mt-3 font-medium">{h.display_name} · {t('capacity', { guests: h.max_guests })}</p>
