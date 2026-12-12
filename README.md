@@ -35,6 +35,14 @@ Most property-management software is bloatware: rigid SaaS dashboards built for 
 - **Ops / Bot Surfaces** — Telegram (operator-side autonomous dev loop: `/claude` queues a Linear ticket → a GitHub Action runs Claude Code and opens a PR → `/merge` from mobile) + WhatsApp (staff and guest comms)
 - **Hosting / Deployment** — Vercel (Next.js runtime + Cron jobs)
 
+## Local development
+
+Use Node.js 24 or later (see `.node-version`), install dependencies with `npm ci`, and configure `.env.local` from `.env.example`.
+
+Run `npm run dev` and open [https://terobot.localhost](https://terobot.localhost). Portless assigns the app an available port and keeps this hostname stable. The first run may request administrator access to trust its local HTTPS certificate and start the proxy on port 443.
+
+To run Next.js directly without the proxy, use `PORTLESS=0 npm run dev`.
+
 ## Source-Available (Build in Public)
 
 I deeply believe in context engineering and learning in public. tero.bot is the actual operational engine running my properties. I am opening the source code for transparency, to share my system design logic, and to accelerate collective learning.
