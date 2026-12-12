@@ -1551,7 +1551,8 @@
     "notRental": "This property is not enabled for rentals."
   },
   "availability": {
-    "compare": "Compare",
+    "search": "Search",
+    "compare": "Comparison",
     "calendar": "Calendar",
     "view": "Availability view",
     "swipeHint": "Swipe through dates to compare. Tap a house to open its calendar.",

@@ -1551,7 +1551,8 @@
     "notRental": "Esta propiedad no está habilitada para alquiler."
   },
   "availability": {
-    "compare": "Comparar",
+    "search": "Búsqueda",
+    "compare": "Comparador",
     "calendar": "Calendario",
     "view": "Vista de disponibilidad",
     "swipeHint": "Deslizá las fechas para comparar. Tocá una casa para ver su calendario.",
