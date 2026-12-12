@@ -1,6 +1,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { PropertyGallery } from './property-gallery';
 import type { QuotedListing, RentalOption } from '@/lib/inmobiliaria/options';
+import type { QuoteSearch } from '@/lib/inmobiliaria/search';
+import ExportProposal from './export-proposal';
 
 function HouseDetails({ house, title = false, compact = false }: { house: QuotedListing; title?: boolean; compact?: boolean }) {
   const t = useTranslations('rentalQuote');
@@ -44,7 +46,7 @@ function PriceSummary({ option: o, commission, money }: {
   </div>;
 }
 
-export default function QuoteResults({ results, commission }: { results: RentalOption[]; commission: number }) {
+export default function QuoteResults({ results, commission, search }: { results: RentalOption[]; commission: number; search: QuoteSearch }) {
   const t = useTranslations('rentalQuote');
   const locale = useLocale();
   const formatter = new Intl.NumberFormat(locale.startsWith('es') ? 'es-UY' : 'en-US', {
@@ -53,6 +55,7 @@ export default function QuoteResults({ results, commission }: { results: RentalO
   const money = (amount: number) => formatter.format(amount);
 
   return <section className="mt-6 space-y-4">
+    {results.length > 0 && <div className="flex justify-end"><ExportProposal results={results} search={search} /></div>}
     {!results.length && <p>{t('empty')}</p>}
     {results.map((o, optionIndex) => o.houses.length === 1 ? <article key={o.houses[0].id} className="grid items-start gap-4 rounded-xl border bg-card p-4 md:grid-cols-2 md:gap-6">
       <PropertyGallery propertyId={o.houses[0].property_id} name={o.houses[0].display_name} eager={optionIndex === 0} />

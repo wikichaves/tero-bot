@@ -87,6 +87,6 @@ export default function SearchForm({
     </form>
     {error && <p role="alert" className="mt-6 rounded border border-destructive p-4 text-destructive">{error}</p>}
     {warning > 0 && <p className="mt-4 text-sm text-muted-foreground">{t('incomplete', { count: warning })}</p>}
-    {results && <QuoteResults results={results} commission={initial.commission} />}
+    {results && <QuoteResults results={results} commission={initial.commission} search={initial} />}
   </>;
 }

@@ -9,6 +9,8 @@ export type QuotedListing = {
   floors: 1 | 2 | null;
   demo_only: boolean;
   orientation?: string | null;
+  country?: string;
+  bedrooms?: number | null;
   pets_allowed?: boolean | null;
   pet_nightly_fee_usd?: number | null;
   availabilityConfirmed?: boolean;
