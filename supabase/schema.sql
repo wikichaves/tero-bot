@@ -1343,3 +1343,10 @@ alter table public.property_cameras
 -- cámara irrecuperable no recargue la integración en cada ciclo.
 alter table public.property_cameras
   add column if not exists last_reload_at timestamptz;
+
+-- ─── Rental availability ───
+-- Service-role reads only; no anonymous policy.
+create table if not exists public.rental_listings (id uuid primary key default gen_random_uuid(), property_id uuid not null references public.properties(id) on delete cascade, display_name text not null, max_guests integer not null check(max_guests between 1 and 16), floors integer check(floors in (1,2)), active boolean not null default true, demo_only boolean not null default false, unique(property_id));
+create table if not exists public.rental_rate_seasons (id uuid primary key default gen_random_uuid(), listing_id uuid not null references public.rental_listings(id) on delete cascade, label text not null, start_date date not null, end_date date not null, nightly_rate numeric not null check(nightly_rate >= 0), currency text not null default 'USD' check(currency ~ '^[A-Z]{3}$'), check(start_date < end_date));
+alter table public.rental_listings add column if not exists floors integer check (floors in (1,2));
+alter table public.rental_listings enable row level security; alter table public.rental_rate_seasons enable row level security;
