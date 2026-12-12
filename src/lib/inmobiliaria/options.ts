@@ -1,4 +1,5 @@
 import type { Quote } from './pricing';
+import { accommodationGroups } from './groups';
 
 export type QuotedListing = {
   id: string;
@@ -40,7 +41,7 @@ export function rentalOptions(
     h.pet_nightly_fee_usd >= 0;
 
   const makeOption = (houses: QuotedListing[]): RentalOption | null => {
-    // A checkbox represents ONE pet, allocated to one eligible house in a pair.
+    // ONE pet is allocated to one eligible house, including larger packages.
     const petHouse = pet ? houses.find(petEligible) : undefined;
     if (pet && !petHouse) return null;
     const petFee = petHouse
@@ -54,20 +55,10 @@ export function rentalOptions(
     };
   };
 
-  const singles = listings.filter(h => h.max_guests >= guests)
-    .map(h => makeOption([h])).filter((o): o is RentalOption => o !== null);
-  if (singles.length) return singles;
-
-  const pairs: RentalOption[] = [];
-  for (let i = 0; i < listings.length; i++) {
-    for (let j = i + 1; j < listings.length; j++) {
-      const a = listings[i], b = listings[j];
-      if (a.property_id === b.property_id || a.currency !== b.currency ||
-          a.demo_only !== b.demo_only || a.quote.nights !== b.quote.nights ||
-          a.max_guests + b.max_guests < guests) continue;
-      const option = makeOption([a, b]);
-      if (option) pairs.push(option);
-    }
-  }
-  return pairs;
+  const groups = accommodationGroups(listings.map(h => ({
+    id: h.property_id, maxGuests: h.max_guests, currency: h.currency,
+    demo: h.demo_only, petAllowed: petEligible(h), nights: h.quote.nights, listing: h,
+  })), guests, pet);
+  return groups.map(group => makeOption(group.map(h => h.listing)))
+    .filter((option): option is RentalOption => option !== null);
 }

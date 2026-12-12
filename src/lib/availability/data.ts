@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -6,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { monthDays, type Busy } from "./core";
 
-export async function availabilityViewer() {
+export const availabilityViewer = cache(async function availabilityViewer() {
   const user = await requireUser();
   const db = await createClient();
   const { data: profile, error } = await db.from("profiles").select("id,role").eq("id", user.id).single();
@@ -25,7 +26,7 @@ export async function availabilityViewer() {
   const { data, error: pe } = await service.from("agency_properties").select("property_id").eq("profile_id", user.id);
   if (pe) throw new Error("Unable to verify access");
   return { admin: false, ids: (data ?? []).map(p => p.property_id as string) };
-}
+});
 export async function loadAvailability(month: string) {
   const viewer = await availabilityViewer();
   const days = monthDays(month);

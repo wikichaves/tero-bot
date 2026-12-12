@@ -43,13 +43,13 @@ export function UserDropdown({ profile }: { profile: Profile }) {
               aria-label={displayName}
               variant="outline"
               size="sm"
-              className="h-9 gap-2 rounded-md border-border/70 bg-background px-3 text-sm font-medium shadow-none"
+              className="h-9 gap-1 rounded-md border-border/70 bg-background px-2 text-sm font-medium shadow-none sm:gap-2 sm:px-3"
             />
           }
         >
           <UserIcon className="h-4 w-4" />
           <span className="hidden sm:inline">{displayName}</span>
-          <ChevronDown className="h-4 w-4 opacity-60" />
+          <ChevronDown className="hidden h-4 w-4 opacity-60 sm:block" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <div className="px-2 py-1.5">

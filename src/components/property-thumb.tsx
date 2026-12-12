@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Building2 } from "lucide-react";
 import { propertyThumbnailUrl } from "@/lib/properties/thumbnails";
+import { cn } from "@/lib/utils";
 
 /**
  * Thumbnail or placeholder for a property. Uses the convention-based URL
@@ -16,6 +18,8 @@ export function PropertyThumb({
   cacheBuster,
   size = "sm",
   alt = "",
+  className,
+  eager = false,
 }: {
   propertyId: string;
   /** Any string that changes when the thumbnail does — e.g. property's
@@ -23,6 +27,8 @@ export function PropertyThumb({
   cacheBuster?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "cover";
   alt?: string;
+  className?: string;
+  eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const url = propertyThumbnailUrl(propertyId, cacheBuster);
@@ -44,7 +50,7 @@ export function PropertyThumb({
   if (failed || !url) {
     return (
       <div
-        className={`${dimClass} flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground`}
+        className={cn(dimClass, "flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground", className)}
         aria-hidden="true"
       >
         <Building2 className={iconClass} />
@@ -53,12 +59,10 @@ export function PropertyThumb({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={url}
-      alt={alt}
-      className={`${dimClass} shrink-0 rounded-md object-cover`}
-      onError={() => setFailed(true)}
-    />
+    <div className={cn(dimClass, "relative shrink-0 overflow-hidden rounded-md", className)}>
+      <Image src={url} alt={alt} fill loading={eager ? "eager" : "lazy"}
+        sizes={size === "cover" ? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px" : size === "xs" ? "32px" : size === "sm" ? "96px" : size === "md" ? "64px" : "112px"}
+        className="object-cover" onError={() => setFailed(true)} />
+    </div>
   );
 }

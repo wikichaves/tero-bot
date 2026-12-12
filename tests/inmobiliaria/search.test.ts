@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availabilityUrl, parseQuoteSearch } from '../../src/lib/inmobiliaria/search';
+import { availabilityUrl, parseQuoteSearch, searchIssues } from '../../src/lib/inmobiliaria/search';
 
 const defaults = { checkIn: '', checkOut: '', guests: 1, infants: 0, commission: 15.5, pet: false };
 
@@ -50,4 +50,31 @@ test('invalid or partial dates reach page validation unchanged', () => {
   for (const checkIn of ['2026-02-30', 'not-a-date', '2026-12-26']) {
     assert.deepEqual(parseQuoteSearch({ checkIn }), { ...defaults, checkIn });
   }
+});
+
+test('guest age breakdown survives sharing and clearing dates without changing capacity', () => {
+  const search = { ...defaults, guests: 5, children: 2, infants: 1, pet: true,
+    checkIn: '2026-12-26', checkOut: '2027-01-05' };
+  for (const includeDates of [true, false]) {
+    const url = new URL(availabilityUrl(search, includeDates), 'https://tero.bot');
+    assert.deepEqual(parseQuoteSearch(Object.fromEntries(url.searchParams)), {
+      ...search, checkIn: includeDates ? search.checkIn : '', checkOut: includeDates ? search.checkOut : '',
+    });
+  }
+});
+
+test('invalid child counts cannot replace adults or increase the quoted guest count', () => {
+  for (const children of ['-1', '1.5', '3', '4', 'NaN', 'Infinity', ['1']]) {
+    assert.deepEqual(parseQuoteSearch({ guests: '3', children }), { ...defaults, guests: 3 });
+  }
+});
+
+test('disabled search explains missing dates and invalid filters while zero commission is valid', () => {
+  assert.deepEqual(searchIssues(defaults), ['dates']);
+  assert.deepEqual(searchIssues({ ...defaults, checkIn:'2027-02-12' }), ['checkOut']);
+  assert.deepEqual(searchIssues({ ...defaults, checkOut:'2027-02-15' }), ['checkIn']);
+  const stay = { ...defaults, checkIn:'2027-02-12', checkOut:'2027-02-15', commission:0 };
+  assert.deepEqual(searchIssues(stay), []);
+  assert.deepEqual(searchIssues({ ...stay, guests:0, commission:101 }), ['guests','commission']);
+  assert.deepEqual(searchIssues(stay, {houses:[]}), ['unavailable']);
 });

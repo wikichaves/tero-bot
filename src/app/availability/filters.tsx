@@ -31,7 +31,7 @@ export function AvailabilityRefresh() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return <span className="shrink-0" aria-busy={pending}>
-    <Button type="button" variant="outline" size="icon-lg" aria-label={t("refresh")} title={t("refresh")} disabled={pending} onClick={() => startTransition(() => router.refresh())}><RefreshCw aria-hidden="true" className={pending ? "animate-spin" : ""} /></Button>
+    <Button type="button" variant="outline" size="xs" className="rounded-full text-muted-foreground" disabled={pending} onClick={() => startTransition(() => router.refresh())}><RefreshCw aria-hidden="true" className={pending ? "animate-spin" : ""} />{t("refresh")}</Button>
     {pending && <span role="status" className="sr-only">{t("updating")}</span>}
   </span>;
 }
@@ -46,7 +46,7 @@ export function AvailabilityFilters({ month, selected, count, view, children }: 
   const monthFormat = new Intl.DateTimeFormat(locale, {month: "long", year: "numeric", timeZone: "UTC"});
   const change = (nextMonth: string, property = selected, nextCount = count) => startTransition(() => router.push(destination(nextMonth, property, nextCount, property !== selected ? (property ? "calendar" : "compare") : view), { scroll: false }));
   const style = "block h-10 w-full max-w-full rounded-md border border-border bg-background px-3 py-0 font-sans text-sm font-medium disabled:opacity-50";
-  return <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" aria-busy={pending}>
+  return <div className="grid w-full grid-cols-1 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap" aria-busy={pending}>
     <label className="min-w-0 text-sm"><span className="sr-only">{t("monthYear")}</span><select className={style} value={month} disabled={pending} onChange={e => change(e.target.value)}>
       {Array.from({length: 12}, (_, i) => {
         const date = new Date(Date.UTC(2026, 11 + i, 1));
@@ -57,7 +57,7 @@ export function AvailabilityFilters({ month, selected, count, view, children }: 
     <label className="text-sm"><span className="sr-only">{t("showMonths")}</span><select className={style} value={count} disabled={pending} onChange={e => change(month, selected, Number(e.target.value))}>
       {[1, 3, 6, 9, 12].map(n => <option key={n} value={n}>{t("monthCount", {count:n})}</option>)}
     </select></label>
-    <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {pending && <span role="status" className="text-sm text-muted-foreground">{t("updating")}</span>}
       {children}
     </div>

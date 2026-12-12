@@ -1,5 +1,7 @@
 import { useTranslations } from 'next-intl';
 import styles from './project-details.module.css';
+import SitePlan from './site-plan';
+import { ExternalLink } from 'lucide-react';
 
 // Geometry copied from the official Casa Bosque Montoya floor plans.
 export default function ProjectDetails() {
@@ -24,6 +26,7 @@ export default function ProjectDetails() {
 </div></article>
     </div>
     <p className="mt-4 text-sm text-muted-foreground">{t('note')}</p>
-    <a href="https://casabosquemontoya.com/" target="_blank" rel="noopener noreferrer" className="mt-6 inline-block underline underline-offset-4">{t('more')}</a>
+    <SitePlan />
+    <a href="https://casabosquemontoya.com/" target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex items-center gap-1.5 underline underline-offset-4">{t('more')}<ExternalLink className="size-3.5" aria-hidden="true" /></a>
   </section>;
 }

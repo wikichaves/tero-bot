@@ -39,6 +39,22 @@ test('one pet is charged once when two houses are needed', () => {
   assert.equal(o.houses.length,2); assert.equal(o.petFee,100);
   assert.equal(o.total,13600); assert.equal(o.agencyCommission,2040);
 });
+test('sixteen guests get one four-house stay with combined totals', () => {
+  const houses = ['1','2','3','4'].map(id => house(id));
+  const options = rentalOptions(houses,16,false,.155);
+  assert.equal(options.length,1);
+  assert.equal(options[0].houses.length,4);
+  assert.equal(options[0].total,27000);
+  assert.equal(options[0].agencyCommission,4185);
+  assert.equal(options[0].ownerNet,22815);
+  assert.equal(rentalOptions(houses.slice(0,3),16).length,0);
+});
+test('three-house groups use the minimum number of houses and charge one pet only', () => {
+  const options = rentalOptions(['1','2','3','4'].map(id => house(id)),10,true,0);
+  assert.equal(options.length,4);
+  assert.ok(options.every(o => o.houses.length === 3 && o.petFee === 100));
+  assert.ok(options.every(o => o.total === 20350 && o.agencyCommission === 0 && o.ownerNet === 20350));
+});
 test('pet is allocated only to a configured eligible house', () => {
   assert.equal(rentalOptions([house('1',{pets_allowed:false})],4,true).length,0);
   for (const fee of [null,NaN,-1,Infinity]) assert.equal(rentalOptions([house('1',{pet_nightly_fee_usd:fee})],4,true).length,0);

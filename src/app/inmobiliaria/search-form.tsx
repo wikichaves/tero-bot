@@ -1,54 +1,90 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { addDays, format, isValid, parseISO } from 'date-fns';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Button } from '@/components/ui/button';
+import { Search, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Tooltip } from '@base-ui/react/tooltip';
 import QuoteResults from './quote-results';
+import { GuestCounts } from './guest-counts';
 import type { RentalOption } from '@/lib/inmobiliaria/options';
-import { availabilityUrl, type QuoteSearch } from '@/lib/inmobiliaria/search';
+import { availabilityUrl, parseQuoteSearch, searchIssues, type QuoteSearch } from '@/lib/inmobiliaria/search';
+import { searchDateAvailable, type SearchCalendar } from '@/lib/inmobiliaria/calendar';
 
 export default function SearchForm({
-  initial, results, error, warning = 0,
-}: { initial: QuoteSearch; results: RentalOption[] | null; error?: string; warning?: number }) {
+  initial, results, calendar, error, warning = 0,
+}: { initial: QuoteSearch; results: RentalOption[] | null; calendar: SearchCalendar | null; error?: string; warning?: number }) {
   const t = useTranslations('rentalQuote');
   const [form, setForm] = useState(initial);
+  const [searchHelpOpen, setSearchHelpOpen] = useState(false);
+  const searchHelpId = useId();
+  const disabledReason = searchIssues(form, calendar).map(issue => t(`searchHints.${issue}`)).join(' ');
   const router = useRouter();
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (disabledReason) return;
     router.push(availabilityUrl(form));
   };
   const clearDates = () => {
-    setForm({ ...form, checkIn: '', checkOut: '' });
-    router.push(availabilityUrl(form, false));
+    setForm(parseQuoteSearch({}));
+    router.push('/availability', { scroll: false });
   };
-  // Share the displayed quote, not unsaved form edits.
-  const shareHref = availabilityUrl(initial);
-  const inputClass = 'mt-2 block h-11 w-full min-w-0 rounded border p-2';
-  const fieldClass = 'grid min-w-0 row-span-2 grid-rows-subgrid gap-y-0';
+  const defaults = parseQuoteSearch({});
+  const hasFilters = !!(form.checkIn || form.checkOut || form.pet || (form.children ?? 0) ||
+    form.guests !== defaults.guests || form.infants !== defaults.infants || form.commission !== defaults.commission);
+  const shareHref = availabilityUrl(form, !!(form.checkIn || form.checkOut));
+  const shareSearch = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(shareHref, window.location.origin).href);
+      toast.success(t('shareCopied'));
+    } catch {
+      toast.error(t('shareError'));
+    }
+  };
+  const arrival = parseISO(form.checkIn);
+  const minimumCheckout = isValid(arrival) ? format(addDays(arrival, 1), 'yyyy-MM-dd') : undefined;
+  const inputClass = 'mt-1 block h-9 w-full min-w-0 rounded border px-2 text-sm';
+  const fieldClass = 'min-w-0 flex-1 basis-36 text-xs sm:w-44 sm:flex-none';
 
   return <>
-    <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-2 lg:grid-cols-5">
-      <label className={fieldClass}><span>{t('checkIn')}</span><input required type="date" value={form.checkIn}
-        onChange={e => setForm({ ...form, checkIn: e.target.value })} className={inputClass} /></label>
-      <label className={fieldClass}><span>{t('checkOut')}</span><input required type="date" value={form.checkOut}
-        onChange={e => setForm({ ...form, checkOut: e.target.value })} className={inputClass} /></label>
-      <label className={fieldClass}><span>{t('guests')}</span><input required type="number" min="1" max="16" step="1" value={form.guests}
-        onChange={e => setForm({ ...form, guests: Number(e.target.value) })} className={inputClass} /></label>
-      <label className={fieldClass}><span>{t('infants')}</span><input required type="number" min="0" step="1" value={form.infants}
-        onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} /></label>
-      <label className={fieldClass}><span>{t('commissionLabel')}</span><input required type="number" min="0" max="100" step="0.01" value={form.commission}
+    <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl border bg-card p-4 text-sm">
+      <div className="flex flex-wrap items-end gap-3">
+      <div className={fieldClass}><label htmlFor="quote-check-in">{t('checkIn')}</label>
+        <DatePicker id="quote-check-in" label={t('checkIn')} value={form.checkIn}
+          unavailable={calendar ? date => !searchDateAvailable(calendar, format(date, 'yyyy-MM-dd'), form, 'arrival') : undefined}
+          onChange={checkIn => setForm(current => ({ ...current, checkIn, checkOut: current.checkOut > checkIn ? current.checkOut : '' }))} /></div>
+      <div className={fieldClass}><label htmlFor="quote-check-out">{t('checkOut')}</label>
+        <DatePicker id="quote-check-out" label={t('checkOut')} value={form.checkOut}
+          min={minimumCheckout}
+          unavailable={calendar ? date => !searchDateAvailable(calendar, format(date, 'yyyy-MM-dd'), form, 'departure') : undefined}
+          onChange={checkOut => setForm(current => ({ ...current, checkOut }))} /></div>
+      <label className="min-w-0 flex-1 basis-36 text-xs sm:w-40 sm:flex-none"><span>{t('commissionLabel')}</span><input required type="number" min="0" max="100" step="0.01" value={form.commission}
         onChange={e => setForm({ ...form, commission: Number(e.target.value) })} className={inputClass} /></label>
-      <div className="col-span-full">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={form.pet}
-          aria-describedby="pet-help" onChange={e => setForm({ ...form, pet: e.target.checked })} />{t('pet')}</label>
-        <p id="pet-help" className="mt-1 text-sm text-muted-foreground">{t('petHelp')}</p>
+      <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        {hasFilters && <Button type="button" variant="outline" onClick={shareSearch}><Share2 className="size-4" aria-hidden="true" />{t('share')}</Button>}
+        {hasFilters && <Button type="button" variant="outline" onClick={clearDates}>{t('clear')}</Button>}
+        <Tooltip.Provider>
+          <Tooltip.Root triggerId={searchHelpId} disabled={!disabledReason} open={!!disabledReason && searchHelpOpen} onOpenChange={setSearchHelpOpen}>
+            <Tooltip.Trigger id={searchHelpId} render={<span className="inline-flex" tabIndex={disabledReason ? 0 : undefined} />} closeOnClick={false}
+              onPointerDownCapture={() => { if (disabledReason) setSearchHelpOpen(true); }}
+              onClick={() => { if (disabledReason) setSearchHelpOpen(true); }} aria-label={disabledReason || undefined}>
+              <Button type="submit" disabled={!!disabledReason} aria-label={t('search')}>
+                <Search className="size-4" aria-hidden="true" />{t('searchShort')}
+              </Button>
+            </Tooltip.Trigger>
+            <Tooltip.Portal><Tooltip.Positioner sideOffset={8} className="z-50">
+              <Tooltip.Popup className="max-w-72 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">{disabledReason}</Tooltip.Popup>
+            </Tooltip.Positioner></Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Provider>
       </div>
-      <button className="rounded bg-primary px-4 py-2 text-primary-foreground col-span-full">{t('search')}</button>
-      {(form.checkIn || form.checkOut) && <button type="button" onClick={clearDates} className="rounded border px-4 py-2 col-span-full">{t('clear')}</button>}
+      </div>
+      <GuestCounts value={form} onChange={selection => setForm(current => ({ ...current, ...selection }))} />
     </form>
-    {results && initial.checkIn && initial.checkOut && <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm">
-      <p>{t('share')}</p><a className="break-all underline" href={shareHref}>{shareHref}</a>
-    </div>}
     {error && <p role="alert" className="mt-6 rounded border border-destructive p-4 text-destructive">{error}</p>}
     {warning > 0 && <p className="mt-4 text-sm text-muted-foreground">{t('incomplete', { count: warning })}</p>}
     {results && <QuoteResults results={results} commission={initial.commission} />}
