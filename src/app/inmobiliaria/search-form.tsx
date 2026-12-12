@@ -24,7 +24,7 @@ export default function SearchForm({
   // Share the displayed quote, not unsaved form edits.
   const shareHref = availabilityUrl(initial);
   const inputClass = 'mt-2 block h-11 w-full min-w-0 rounded border p-2';
-  const fieldClass = 'grid min-w-0 row-span-3 grid-rows-subgrid gap-y-0';
+  const fieldClass = 'grid min-w-0 row-span-2 grid-rows-subgrid gap-y-0';
 
   return <>
     <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-2 lg:grid-cols-5">
@@ -35,8 +35,7 @@ export default function SearchForm({
       <label className={fieldClass}><span>{t('guests')}</span><input required type="number" min="1" max="16" step="1" value={form.guests}
         onChange={e => setForm({ ...form, guests: Number(e.target.value) })} className={inputClass} /></label>
       <label className={fieldClass}><span>{t('infants')}</span><input required type="number" min="0" step="1" value={form.infants}
-        aria-describedby="infants-help" onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} />
-        <span id="infants-help" className="mt-1 block text-xs text-muted-foreground">{t('infantsHelp')}</span></label>
+        onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} /></label>
       <label className={fieldClass}><span>{t('commissionLabel')}</span><input required type="number" min="0" max="100" step="0.01" value={form.commission}
         onChange={e => setForm({ ...form, commission: Number(e.target.value) })} className={inputClass} /></label>
       <div className="col-span-full">
