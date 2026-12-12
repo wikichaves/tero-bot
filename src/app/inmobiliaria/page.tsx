@@ -6,7 +6,7 @@ import { rentalOptions, type QuotedListing, type RentalOption } from '@/lib/inmo
 import { availabilityConfirmed, occupiedPropertyIds } from '@/lib/inmobiliaria/availability';
 import SearchForm from './search-form';
 import ProjectDetails from './project-details';
-import { infantCount } from '@/lib/inmobiliaria/search';
+import { parseQuoteSearch } from '@/lib/inmobiliaria/search';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,14 +24,8 @@ export default async function InmobiliariaPage({
 }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await getTranslations('rentalQuote');
   const p = await searchParams;
-  const checkIn = typeof p.checkIn === 'string' ? p.checkIn : '';
-  const checkOut = typeof p.checkOut === 'string' ? p.checkOut : '';
-  const rawGuests = Number(typeof p.guests === 'string' ? p.guests : 1);
-  const guests = Number.isInteger(rawGuests) && rawGuests >= 1 && rawGuests <= 16 ? rawGuests : 1;
-  const rawCommission = Number(typeof p.commission === 'string' ? p.commission : 15.5);
-  const commission = Number.isFinite(rawCommission) && rawCommission >= 0 && rawCommission <= 100 ? rawCommission : 15.5;
-  const pet = p.pet === '1';
-  const infants = infantCount(p.infants);
+  const initial = parseQuoteSearch(p);
+  const { checkIn, checkOut, guests, infants, commission, pet } = initial;
   const valid = validDate(checkIn) && validDate(checkOut) && checkIn < checkOut;
   let options: RentalOption[] | null = null;
   let error: string | undefined;
@@ -106,7 +100,7 @@ export default async function InmobiliariaPage({
       <h1 className="mt-3 text-4xl font-semibold">{t('title')}</h1>
       <p className="mt-3 text-muted-foreground">{t('description')}</p>
       <SearchForm key={`${checkIn}-${checkOut}-${guests}-${infants}-${commission}-${pet}`}
-        initial={{ checkIn, checkOut, guests, infants, commission, pet }}
+        initial={initial}
         results={options} error={error} warning={warning} />
       <ProjectDetails />
     </main>
