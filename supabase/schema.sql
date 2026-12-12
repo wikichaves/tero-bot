@@ -1350,3 +1350,381 @@ create table if not exists public.rental_listings (id uuid primary key default g
 create table if not exists public.rental_rate_seasons (id uuid primary key default gen_random_uuid(), listing_id uuid not null references public.rental_listings(id) on delete cascade, label text not null, start_date date not null, end_date date not null, nightly_rate numeric not null check(nightly_rate >= 0), currency text not null default 'USD' check(currency ~ '^[A-Z]{3}$'), check(start_date < end_date));
 alter table public.rental_listings add column if not exists floors integer check (floors in (1,2));
 alter table public.rental_listings enable row level security; alter table public.rental_rate_seasons enable row level security;
+-- ─── Inbound processing completion ──────────────────────────────────────────
+-- Historical rows retain legacy completed semantics; new handlers insert NULL
+-- until domain writes succeed. Apply this section before deploying handlers.
+alter table public.airbnb_inbound_emails
+  add column if not exists processing_completed_at timestamptz default now();
+alter table public.bill_inbound_emails
+  add column if not exists processing_completed_at timestamptz default now();
+
+-- ─── Wikibot inbox (service-role only) ────────────────────────────────────
+create table if not exists public.wikibot_inbound_emails (
+  id uuid primary key default gen_random_uuid(),
+  message_id text not null unique,
+  from_email text,
+  from_name text,
+  to_email text,
+  subject text,
+  text_body text,
+  html_body text,
+  headers jsonb not null default '[]'::jsonb,
+  attachment_metadata jsonb not null default '[]'::jsonb,
+  processing_status text not null default 'pending'
+    check (processing_status in ('pending', 'claimed', 'processed')),
+  claimed_at timestamptz,
+  claim_token uuid,
+  processed_at timestamptz,
+  received_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+alter table public.wikibot_inbound_emails
+  add column if not exists processing_status text not null default 'pending'
+    check (processing_status in ('pending', 'claimed', 'processed')),
+  add column if not exists claimed_at timestamptz,
+  add column if not exists claim_token uuid,
+  add column if not exists processed_at timestamptz;
+create index if not exists wikibot_inbound_emails_received_at_idx
+  on public.wikibot_inbound_emails(received_at desc);
+create index if not exists wikibot_inbound_emails_processing_idx
+  on public.wikibot_inbound_emails(processing_status, claimed_at, received_at);
+alter table public.wikibot_inbound_emails enable row level security;
+
+create or replace function public.claim_wikibot_inbound_emails(
+  p_limit integer default 5,
+  p_lease_seconds integer default 300
+)
+returns table (
+  message_id text,
+  claim_token uuid,
+  from_email text,
+  from_name text,
+  to_email text,
+  subject text,
+  text_body text,
+  attachment_metadata jsonb,
+  received_at timestamptz
+)
+language plpgsql
+set search_path = public
+as $$
+begin
+  return query
+  with candidates as (
+    select email.id
+    from public.wikibot_inbound_emails as email
+    where email.processing_status = 'pending'
+       or (
+         email.processing_status = 'claimed'
+         and email.claimed_at < now() - make_interval(
+           secs => greatest(60, least(coalesce(p_lease_seconds, 300), 3600))
+         )
+       )
+    order by email.received_at asc
+    limit greatest(1, least(coalesce(p_limit, 5), 10))
+    for update skip locked
+  ), claimed as (
+    update public.wikibot_inbound_emails as email
+    set processing_status = 'claimed',
+        claimed_at = now(),
+        claim_token = gen_random_uuid()
+    from candidates
+    where email.id = candidates.id
+    returning email.message_id, email.claim_token, email.from_email,
+      email.from_name, email.to_email, email.subject, email.text_body,
+      email.attachment_metadata, email.received_at
+  )
+  select * from claimed;
+end;
+$$;
+
+create or replace function public.ack_wikibot_inbound_email(
+  p_message_id text,
+  p_claim_token uuid
+)
+returns boolean
+language sql
+set search_path = public
+as $$
+  with updated as (
+    update public.wikibot_inbound_emails as email
+    set processing_status = 'processed',
+        processed_at = now(),
+        claimed_at = null,
+        claim_token = null
+    where email.message_id = p_message_id
+      and email.claim_token = p_claim_token
+      and email.processing_status = 'claimed'
+    returning 1
+  )
+  select exists(select 1 from updated);
+$$;
+
+revoke all on function public.claim_wikibot_inbound_emails(integer, integer) from public, anon, authenticated;
+revoke all on function public.ack_wikibot_inbound_email(text, uuid) from public, anon, authenticated;
+grant execute on function public.claim_wikibot_inbound_emails(integer, integer) to service_role;
+grant execute on function public.ack_wikibot_inbound_email(text, uuid) to service_role;
+
+-- ─── Telegram expense receipts ──────────────────────────────────────────
+alter table public.expenses drop constraint if exists expenses_source_check;
+alter table public.expenses add constraint expenses_source_check
+  check (source in ('whatsapp', 'telegram', 'manual', 'import'));
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('expense-receipts', 'expense-receipts', false, 10485760,
+    array['image/jpeg', 'image/png', 'application/pdf'])
+  on conflict (id) do update set public = false,
+    file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+-- Access only via the service role and authenticated receipt route; no public policy.
+
+-- ─── Agency availability ───
+-- Enum comparisons below use ::text so this section can run in one transaction.
+alter type public.user_role add value if not exists 'agency';
+create table if not exists public.agencies (
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  name text not null, email text not null, phone text not null,
+  active boolean not null default true
+);
+create table if not exists public.agency_properties (
+  profile_id uuid references public.agencies(profile_id) on delete cascade,
+  property_id uuid references public.properties(id) on delete cascade,
+  primary key(profile_id, property_id)
+);
+create table if not exists public.seasonal_rates (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  start_date date not null, end_date date not null,
+  amount numeric(12,2) not null check(amount > 0),
+  currency text not null check(currency in ('USD','UYU','ARS')),
+  check(start_date < end_date)
+);
+create table if not exists public.availability_blocks (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  start_date date not null, end_date date not null,
+  check(start_date < end_date)
+);
+create table if not exists public.availability_imports (
+  property_id uuid references public.properties(id) on delete cascade,
+  uid text not null, start_date date not null, end_date date not null,
+  kind text not null check(kind in ('reservation','block')),
+  primary key(property_id,uid), check(start_date < end_date)
+);
+create table if not exists public.availability_sync (
+  property_id uuid primary key references public.properties(id) on delete cascade,
+  last_success_at timestamptz, source_hash text, failed boolean not null default true
+);
+create table if not exists public.availability_feeds (
+  property_id uuid primary key references public.properties(id) on delete cascade,
+  token_hash text not null unique
+);
+-- Service-role-only domain. The portal returns an explicit non-PII projection.
+do $$ declare tab text; begin
+  foreach tab in array array['agencies','agency_properties','seasonal_rates','availability_blocks','availability_imports','availability_sync','availability_feeds'] loop
+    execute format('alter table public.%I enable row level security', tab);
+    execute format('revoke all on public.%I from anon, authenticated', tab);
+    execute format('grant all on public.%I to service_role', tab);
+  end loop;
+end $$;
+-- Restrictive policies override existing permissive policies. No operational
+-- table (including tables with broad authenticated access) admits an agency.
+do $$ declare tab record; begin
+  for tab in select tablename from pg_tables where schemaname='public' and tablename <> 'profiles' loop
+    execute format('alter table public.%I enable row level security',tab.tablename);
+    execute format('drop policy if exists agency_isolation on public.%I',tab.tablename);
+    execute format('create policy agency_isolation on public.%I as restrictive for all to authenticated using (coalesce(public.current_role()::text, '''') <> ''agency'') with check (coalesce(public.current_role()::text, '''') <> ''agency'')',tab.tablename);
+  end loop;
+end $$;
+drop policy if exists agency_profile_read on public.profiles;
+create policy agency_profile_read on public.profiles as restrictive for select to authenticated
+using (public.current_role()::text <> 'agency' or id=auth.uid());
+do $$ declare op text; begin
+  foreach op in array array['insert','update','delete'] loop
+    execute format('drop policy if exists agency_profile_%s on public.profiles',op);
+    if op='insert' then
+      execute 'create policy agency_profile_insert on public.profiles as restrictive for insert to authenticated with check (public.current_role()::text <> ''agency'')';
+    elsif op='update' then
+      execute 'create policy agency_profile_update on public.profiles as restrictive for update to authenticated using (public.current_role()::text <> ''agency'') with check (public.current_role()::text <> ''agency'')';
+    else
+      execute 'create policy agency_profile_delete on public.profiles as restrictive for delete to authenticated using (public.current_role()::text <> ''agency'')';
+    end if;
+  end loop;
+end $$;
+drop policy if exists agency_storage_isolation on storage.objects;
+create policy agency_storage_isolation on storage.objects as restrictive for all to authenticated
+using (coalesce(public.current_role()::text,'') <> 'agency') with check (coalesce(public.current_role()::text,'') <> 'agency');
+
+-- Serialize local reservations and blocks per property, including writes from
+-- other app surfaces. Imported stays remain authoritative and may conflict.
+create or replace function public.guard_availability_interval()
+returns trigger language plpgsql security definer set search_path=public as $$
+declare s date; e date; begin
+  perform pg_advisory_xact_lock(hashtextextended(new.property_id::text, 781));
+  if tg_table_name='seasonal_rates' then
+    if exists(select 1 from seasonal_rates where property_id=new.property_id and id<>new.id and start_date<new.end_date and end_date>new.start_date) then raise exception 'overlap' using errcode='23P01'; end if;
+    return new;
+  end if;
+  if tg_table_name='reservations' then
+    if new.source::text <> 'manual' or new.status='cancelled' then return new; end if;
+    s:=new.check_in; e:=new.check_out;
+  else s:=new.start_date; e:=new.end_date; end if;
+  if not exists(select 1 from properties where id=new.property_id and is_rental) then raise exception 'not rental'; end if;
+  if exists(select 1 from availability_blocks where property_id=new.property_id and id<>new.id and start_date<e and end_date>s)
+    or exists(select 1 from reservations where property_id=new.property_id and id<>new.id and status<>'cancelled' and check_in<e and check_out>s)
+    or exists(select 1 from availability_imports where property_id=new.property_id and start_date<e and end_date>s)
+    then raise exception 'overlap' using errcode='23P01'; end if;
+  return new;
+end $$;
+drop trigger if exists guard_local_block on public.availability_blocks;
+create trigger guard_local_block before insert or update on public.availability_blocks for each row execute function public.guard_availability_interval();
+drop trigger if exists guard_local_reservation on public.reservations;
+create trigger guard_local_reservation before insert or update of property_id,check_in,check_out,status on public.reservations for each row execute function public.guard_availability_interval();
+drop trigger if exists guard_seasonal_rate on public.seasonal_rates;
+create trigger guard_seasonal_rate before insert or update on public.seasonal_rates for each row execute function public.guard_availability_interval();
+
+-- Atomic replacement: failed/partial feeds retain the previous snapshot.
+create or replace function public.replace_availability_import(p_property uuid, p_events jsonb, p_source_hash text)
+returns void language plpgsql set search_path=public as $$ begin
+  perform pg_advisory_xact_lock(hashtextextended(p_property::text,781));
+  -- Only reconcile events previously observed in a complete feed. Email-only
+  -- reservations not yet in iCal remain busy until their source confirms status.
+  update reservations r set status='cancelled'
+  where r.property_id=p_property and r.source::text='airbnb'
+    and exists(select 1 from availability_imports old where old.property_id=p_property and old.uid=r.external_id)
+    and not exists(select 1 from jsonb_array_elements(p_events) e where e->>'uid'=r.external_id);
+  delete from availability_imports where property_id=p_property;
+  insert into availability_imports(property_id,uid,start_date,end_date,kind)
+  select p_property,x.uid,x.start_date,x.end_date,x.kind from jsonb_to_recordset(p_events) as x(uid text,start_date date,end_date date,kind text);
+  insert into availability_sync(property_id,last_success_at,failed,source_hash) values(p_property,now(),false,p_source_hash)
+  on conflict(property_id) do update set last_success_at=excluded.last_success_at,failed=false,source_hash=excluded.source_hash;
+end $$;
+revoke all on function public.replace_availability_import(uuid,jsonb,text) from public,anon,authenticated;
+grant execute on function public.replace_availability_import(uuid,jsonb,text) to service_role;
+
+create or replace function public.reconcile_airbnb_import(
+  p_property uuid, p_reservations jsonb, p_events jsonb, p_source_hash text
+) returns jsonb language plpgsql security definer set search_path=public as $$
+declare rec record; out_rows jsonb := '[]'::jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_property::text,781));
+  if exists(select 1 from jsonb_to_recordset(p_events) as x(uid text,start_date date,end_date date,kind text)
+    where x.uid is null or x.start_date is null or x.end_date is null or x.start_date >= x.end_date
+      or x.kind not in ('reservation','block')) then raise exception 'invalid availability snapshot'; end if;
+  if exists(select 1 from jsonb_to_recordset(p_reservations) as x(uid text,check_in date,check_out date,notes text,reservation_code text)
+    where x.uid is null or x.check_in is null or x.check_out is null or x.check_in >= x.check_out) then raise exception 'invalid reservation snapshot'; end if;
+  if exists(select 1 from jsonb_to_recordset(p_reservations) as x(uid text,check_in date,check_out date,notes text,reservation_code text)
+    join reservations r on r.source='airbnb' and r.external_id=x.uid and r.property_id<>p_property) then raise exception 'airbnb UID belongs to another property'; end if;
+  if exists(select 1 from jsonb_to_recordset(p_reservations) as x(uid text,check_in date,check_out date,notes text,reservation_code text)
+    join reservations r on r.source='airbnb' and r.reservation_code=x.reservation_code and r.property_id<>p_property
+    where x.reservation_code is not null) then raise exception 'airbnb reservation code belongs to another property'; end if;
+  update reservations rr set status='cancelled'
+  where rr.property_id=p_property and rr.source='airbnb'
+    and exists(select 1 from availability_imports old where old.property_id=p_property and old.uid=rr.external_id)
+    and not exists(select 1 from jsonb_array_elements(p_events) e where e->>'uid'=rr.external_id);
+  for rec in select * from jsonb_to_recordset(p_reservations)
+    as x(uid text, check_in date, check_out date, notes text, reservation_code text) loop
+    update reservations set external_id=rec.uid
+      where property_id=p_property and source='airbnb' and reservation_code=rec.reservation_code
+        and rec.reservation_code is not null and external_id<>rec.uid;
+    insert into reservations(property_id,source,external_id,check_in,check_out,notes,reservation_code)
+      values(p_property,'airbnb',rec.uid,rec.check_in,rec.check_out,rec.notes,rec.reservation_code)
+    on conflict(source,external_id) do update set property_id=excluded.property_id,
+      check_in=excluded.check_in, check_out=excluded.check_out, notes=excluded.notes,
+      reservation_code=excluded.reservation_code, status='confirmed';
+    out_rows := out_rows || jsonb_build_array((select jsonb_build_object('uid',rec.uid,'id',id,'check_out',check_out)
+      from reservations where source='airbnb' and external_id=rec.uid));
+  end loop;
+  delete from availability_imports where property_id=p_property;
+  insert into availability_imports(property_id,uid,start_date,end_date,kind)
+    select p_property,x.uid,x.start_date,x.end_date,x.kind
+    from jsonb_to_recordset(p_events) as x(uid text,start_date date,end_date date,kind text);
+  insert into availability_sync(property_id,last_success_at,failed,source_hash) values(p_property,now(),false,p_source_hash)
+    on conflict(property_id) do update set last_success_at=excluded.last_success_at,failed=false,source_hash=excluded.source_hash;
+  return out_rows;
+end $$;
+revoke all on function public.reconcile_airbnb_import(uuid,jsonb,jsonb,text) from public,anon,authenticated;
+grant execute on function public.reconcile_airbnb_import(uuid,jsonb,jsonb,text) to service_role;
+
+create or replace function public.set_agency_access(p_profile uuid,p_properties uuid[],p_active boolean)
+returns void language plpgsql set search_path=public as $$ begin
+  perform 1 from agencies where profile_id=p_profile for update;
+  if not found then raise exception 'unknown agency'; end if;
+  if exists(select 1 from unnest(p_properties) p where not exists(select 1 from properties where id=p and is_rental)) then raise exception 'not rental'; end if;
+  update agencies set active=p_active where profile_id=p_profile;
+  delete from agency_properties where profile_id=p_profile;
+  insert into agency_properties select p_profile,p from (select distinct unnest(p_properties) p) s;
+end $$;
+revoke all on function public.set_agency_access(uuid,uuid[],boolean) from public,anon,authenticated;
+grant execute on function public.set_agency_access(uuid,uuid[],boolean) to service_role;
+
+-- ─── Property guest capacity ───
+alter table public.properties add column if not exists max_guests integer check (max_guests between 1 and 100);
+
+-- ─── Unified user agency editing ───
+create or replace function public.update_user_profile_admin(p_id uuid,p_patch jsonb,p_properties uuid[] default null)
+returns void language plpgsql set search_path=public as $$
+declare target public.profiles; next_role text;
+begin
+  select * into target from profiles where id=p_id for update;
+  if not found then raise exception 'unknown profile'; end if;
+  next_role=coalesce(p_patch->>'role',target.role::text);
+  if next_role not in ('admin','gestor','mantenimiento','guest','agency') then raise exception 'invalid role'; end if;
+  if next_role='agency' then
+    if coalesce(p_patch->>'whatsapp',target.whatsapp,'')='' then raise exception 'agency phone required'; end if;
+    if p_properties is not null and exists(select 1 from unnest(p_properties) p where not exists(select 1 from properties where id=p and is_rental)) then raise exception 'agency requires rental properties'; end if;
+  end if;
+  update profiles set
+    full_name=case when p_patch ? 'full_name' then p_patch->>'full_name' else full_name end,
+    whatsapp=case when p_patch ? 'whatsapp' then p_patch->>'whatsapp' else whatsapp end,
+    role=next_role::public.user_role,
+    language=case when p_patch ? 'language' then p_patch->>'language' else language end,
+    telegram_chat_id=case when p_patch ? 'telegram_chat_id' then (p_patch->>'telegram_chat_id')::bigint else telegram_chat_id end
+  where id=p_id;
+  if next_role='agency' then
+    insert into agencies(profile_id,name,email,phone)
+      select id,full_name,email,whatsapp from profiles where id=p_id
+    on conflict(profile_id) do update set name=excluded.name,email=excluded.email,phone=excluded.phone;
+    if p_properties is not null then
+      perform set_agency_access(p_id,p_properties,(select active from agencies where profile_id=p_id));
+    elsif target.role::text<>'agency' then
+      perform set_agency_access(p_id,array(select pp.property_id from profile_properties pp join properties p on p.id=pp.property_id where pp.profile_id=p_id and p.is_rental),(select active from agencies where profile_id=p_id));
+    end if;
+  elsif target.role::text='agency' then
+    update agencies set active=false where profile_id=p_id;
+    delete from agency_properties where profile_id=p_id;
+  end if;
+  if p_properties is not null then
+    delete from profile_properties where profile_id=p_id;
+    insert into profile_properties(profile_id,property_id) select p_id,p from (select distinct unnest(p_properties) p) s;
+  end if;
+end $$;
+revoke all on function public.update_user_profile_admin(uuid,jsonb,uuid[]) from public,anon,authenticated;
+grant execute on function public.update_user_profile_admin(uuid,jsonb,uuid[]) to service_role;
+
+-- ─── Admin property drag order ───
+-- SECURITY INVOKER preserves RLS. Validate the full set to reject stale clients.
+create or replace function public.reorder_properties(ordered_ids uuid[])
+returns void language plpgsql security invoker set search_path = public as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'admin') then
+    raise exception 'Admin required' using errcode = '42501';
+  end if;
+  lock table public.properties in share row exclusive mode;
+  if ordered_ids is null or cardinality(ordered_ids) = 0
+     or cardinality(ordered_ids) <> (select count(*) from public.properties)
+     or cardinality(ordered_ids) <> (select count(distinct id) from unnest(ordered_ids) as ids(id))
+     or exists (select 1 from unnest(ordered_ids) as ids(id) where not exists (select 1 from public.properties p where p.id = ids.id)) then
+    raise exception 'Property list changed; refresh and retry';
+  end if;
+  update public.properties p set sort_order = (ids.position - 1)::integer
+    from unnest(ordered_ids) with ordinality as ids(id, position)
+    where p.id = ids.id;
+end;
+$$;
+revoke all on function public.reorder_properties(uuid[]) from public, anon;
+grant execute on function public.reorder_properties(uuid[]) to authenticated;
+
+-- ─── Property accommodation details ───
+-- Unknown values remain NULL until explicitly entered; no guessed defaults.
+alter table public.properties add column if not exists bedrooms integer check (bedrooms between 0 and 100);
+alter table public.properties add column if not exists pets_allowed boolean;
+alter table public.properties add column if not exists floors integer check (floors in (1, 2));
