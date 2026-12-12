@@ -12,27 +12,27 @@ test('search stays the default and legacy calendar links still resolve', () => {
   assert.equal(availabilityView({ view: 'calendar', property: 'house' }), 'calendar');
 });
 
-test('comparison carries quote dates and inputs and shows all houses', () => {
+test('comparison and calendar drop quote filters and start with all houses', () => {
+  for (const view of ['compare', 'calendar'] as const) {
   const p = query(availabilityViewUrl({
     checkIn: '2026-12-26', checkOut: '2027-01-05',
-    guests: '3', infants: '1', pet: '1', commission: '15.5', property: 'house',
-  }, 'compare'));
-  assert.equal(p.get('view'), 'compare');
-  assert.equal(p.get('arrival'), '2026-12-26');
-  assert.equal(p.get('departure'), '2027-01-05');
-  for (const [key, value] of Object.entries({ guests: '3', infants: '1', pet: '1', commission: '15.5' })) {
-    assert.equal(p.get(key), value);
+    arrival: '2026-12-26', departure: '2027-01-05',
+    guests: '3', children: '1', infants: '1', pet: '1', commission: '15.5', property: 'house',
+  }, view));
+  assert.equal(p.get('view'), view);
+  assert.deepEqual([...p.keys()], ['view']);
   }
-  assert.equal(p.has('property'), false);
 });
 
-test('returning to search uses the updated stay instead of stale quote dates', () => {
+test('returning to search does not restore a legacy calendar stay', () => {
   const p = query(availabilityViewUrl({
     view: 'compare', arrival: '2027-02-01', departure: '2027-02-08',
     checkIn: '2026-12-26', checkOut: '2027-01-05',
   }, 'search'));
-  assert.equal(p.get('checkIn'), '2027-02-01');
-  assert.equal(p.get('checkOut'), '2027-02-08');
+  assert.equal(p.has('checkIn'), false);
+  assert.equal(p.has('checkOut'), false);
+  assert.equal(p.has('arrival'), false);
+  assert.equal(p.has('departure'), false);
 });
 
 test('cleared stay does not restore stale dates', () => {

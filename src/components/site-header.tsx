@@ -170,8 +170,8 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
           (statusBarStyle black-translucent + viewport-fit cover) el contenido
           del header no quede bajo el notch/status bar. En browser el inset es
           0px (fallback), así que el padding queda en el py-4 de siempre. */}
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border/60 bg-background/80 px-5 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] backdrop-blur-md supports-[backdrop-filter]:bg-background/60 sm:px-8">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-6">
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border/60 bg-background/80 px-3 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] backdrop-blur-md supports-[backdrop-filter]:bg-background/60 sm:gap-3 sm:px-8">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-6">
         {/* Mobile sheet con la misma jerarquía del nav desktop. */}
         <Sheet>
           <SheetTrigger

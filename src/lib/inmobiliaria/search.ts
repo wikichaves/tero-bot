@@ -1,11 +1,31 @@
+import { validDate } from './pricing';
+import { searchDateAvailable, type SearchCalendar } from './calendar';
+
 export type QuoteSearch = {
   checkIn: string;
   checkOut: string;
   guests: number;
+  children?: number;
   infants: number;
   commission: number;
   pet: boolean;
 };
+
+export type SearchIssue = 'dates' | 'checkIn' | 'checkOut' | 'invalidDates' | 'guests' | 'infants' | 'commission' | 'unavailable';
+export function searchIssues(search: QuoteSearch, calendar: SearchCalendar | null = null): SearchIssue[] {
+  const issues: SearchIssue[] = [];
+  if (!search.checkIn && !search.checkOut) issues.push('dates');
+  else if (!search.checkIn) issues.push('checkIn');
+  else if (!search.checkOut) issues.push('checkOut');
+  else if (!validDate(search.checkIn) || !validDate(search.checkOut) || search.checkIn >= search.checkOut) issues.push('invalidDates');
+  const children = search.children ?? 0;
+  if (!Number.isInteger(search.guests) || search.guests < 1 || search.guests > 16 ||
+    !Number.isInteger(children) || children < 0 || children >= search.guests) issues.push('guests');
+  if (!Number.isSafeInteger(search.infants) || search.infants < 0) issues.push('infants');
+  if (!Number.isFinite(search.commission) || search.commission < 0 || search.commission > 100) issues.push('commission');
+  if (!issues.length && calendar && !searchDateAvailable(calendar, search.checkOut, search, 'departure')) issues.push('unavailable');
+  return issues;
+}
 
 export function infantCount(value: unknown): number {
   if (typeof value !== 'string' && typeof value !== 'number') return 0;
@@ -23,7 +43,9 @@ export function parseQuoteSearch(p: Record<string, string | string[] | undefined
   const commission = Number.isFinite(rawCommission) && rawCommission >= 0 && rawCommission <= 100 ? rawCommission : 15.5;
   const pet = p.pet === '1';
   const infants = infantCount(p.infants);
-  return { checkIn, checkOut, guests, infants, commission, pet };
+  const children = Number(typeof p.children === 'string' ? p.children : 0);
+  const base = { checkIn, checkOut, guests, infants, commission, pet };
+  return Number.isInteger(children) && children > 0 && children < guests ? { ...base, children } : base;
 }
 
 export function availabilityUrl(search: QuoteSearch, includeDates = true) {
@@ -33,6 +55,10 @@ export function availabilityUrl(search: QuoteSearch, includeDates = true) {
     commission: String(search.commission),
     pet: search.pet ? '1' : '0',
   });
+  const children = search.children ?? 0;
+  if (Number.isInteger(children) && children > 0 && children < search.guests) {
+    params.set('children', String(children));
+  }
   if (includeDates) {
     params.set('checkIn', search.checkIn);
     params.set('checkOut', search.checkOut);
