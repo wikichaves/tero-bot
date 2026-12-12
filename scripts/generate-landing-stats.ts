@@ -74,7 +74,7 @@ async function fetchCommitsFromGitHub(): Promise<number[] | null> {
 
   while (page <= maxPages) {
     const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/commits?per_page=${perPage}&page=${page}`;
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       console.warn(
         `[landing-stats] GitHub API page ${page} returned ${res.status}: ${(await res.text()).slice(0, 200)}`,
@@ -142,7 +142,12 @@ function computeStats(timestamps: number[]): Stats {
 
 async function main() {
   console.log("[landing-stats] fetching from GitHub API…");
-  let timestamps = await fetchCommitsFromGitHub();
+  let timestamps: number[] | null = null;
+  try {
+    timestamps = await fetchCommitsFromGitHub();
+  } catch (error) {
+    console.warn("[landing-stats] GitHub API request failed, using local git fallback", error instanceof Error ? error.message : error);
+  }
   let source = "github";
   if (!timestamps) {
     console.log("[landing-stats] GitHub API unavailable, falling back to local git");
