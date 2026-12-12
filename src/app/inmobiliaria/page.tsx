@@ -5,6 +5,7 @@ import { quote, validDate, type Season } from '@/lib/inmobiliaria/pricing';
 import { rentalOptions, type QuotedListing, type RentalOption } from '@/lib/inmobiliaria/options';
 import { availabilityConfirmed, occupiedPropertyIds } from '@/lib/inmobiliaria/availability';
 import SearchForm from './search-form';
+import { infantCount } from '@/lib/inmobiliaria/search';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,7 @@ export default async function InmobiliariaPage({
   const rawCommission = Number(typeof p.commission === 'string' ? p.commission : 15.5);
   const commission = Number.isFinite(rawCommission) && rawCommission >= 0 && rawCommission <= 100 ? rawCommission : 15.5;
   const pet = p.pet === '1';
+  const infants = infantCount(p.infants);
   const valid = validDate(checkIn) && validDate(checkOut) && checkIn < checkOut;
   let options: RentalOption[] | null = null;
   let error: string | undefined;
@@ -102,8 +104,8 @@ export default async function InmobiliariaPage({
       <p className="text-sm uppercase tracking-widest text-muted-foreground">{t('eyebrow')}</p>
       <h1 className="mt-3 text-4xl font-semibold">{t('title')}</h1>
       <p className="mt-3 text-muted-foreground">{t('description')}</p>
-      <SearchForm key={`${checkIn}-${checkOut}-${guests}-${commission}-${pet}`}
-        initial={{ checkIn, checkOut, guests, commission, pet }}
+      <SearchForm key={`${checkIn}-${checkOut}-${guests}-${infants}-${commission}-${pet}`}
+        initial={{ checkIn, checkOut, guests, infants, commission, pet }}
         results={options} error={error} warning={warning} />
     </main>
   );

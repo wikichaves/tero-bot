@@ -26,22 +26,25 @@ export default function SearchForm({
   const inputClass = 'mt-2 block w-full rounded border p-2';
 
   return <>
-    <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-4">
+    <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-2 lg:grid-cols-5">
       <label>{t('checkIn')}<input required type="date" value={form.checkIn}
         onChange={e => setForm({ ...form, checkIn: e.target.value })} className={inputClass} /></label>
       <label>{t('checkOut')}<input required type="date" value={form.checkOut}
         onChange={e => setForm({ ...form, checkOut: e.target.value })} className={inputClass} /></label>
       <label>{t('guests')}<input required type="number" min="1" max="16" step="1" value={form.guests}
         onChange={e => setForm({ ...form, guests: Number(e.target.value) })} className={inputClass} /></label>
+      <label>{t('infants')}<input required type="number" min="0" step="1" value={form.infants}
+        aria-describedby="infants-help" onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} />
+        <span id="infants-help" className="mt-1 block text-xs text-muted-foreground">{t('infantsHelp')}</span></label>
       <label>{t('commissionLabel')}<input required type="number" min="0" max="100" step="0.01" value={form.commission}
         onChange={e => setForm({ ...form, commission: Number(e.target.value) })} className={inputClass} /></label>
-      <div className="sm:col-span-4">
+      <div className="col-span-full">
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.pet}
           aria-describedby="pet-help" onChange={e => setForm({ ...form, pet: e.target.checked })} />{t('pet')}</label>
         <p id="pet-help" className="mt-1 text-sm text-muted-foreground">{t('petHelp')}</p>
       </div>
-      <button className="rounded bg-primary px-4 py-2 text-primary-foreground sm:col-span-4">{t('search')}</button>
-      {(form.checkIn || form.checkOut) && <button type="button" onClick={clearDates} className="rounded border px-4 py-2 sm:col-span-4">{t('clear')}</button>}
+      <button className="rounded bg-primary px-4 py-2 text-primary-foreground col-span-full">{t('search')}</button>
+      {(form.checkIn || form.checkOut) && <button type="button" onClick={clearDates} className="rounded border px-4 py-2 col-span-full">{t('clear')}</button>}
     </form>
     {results && initial.checkIn && initial.checkOut && <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm">
       <p>{t('share')}</p><a className="break-all underline" href={shareHref}>{shareHref}</a>

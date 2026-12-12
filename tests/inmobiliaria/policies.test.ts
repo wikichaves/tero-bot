@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { quote } from '../../src/lib/inmobiliaria/pricing';
 import { rentalOptions, type QuotedListing } from '../../src/lib/inmobiliaria/options';
 import { availabilityConfirmed, occupiedPropertyIds } from '../../src/lib/inmobiliaria/availability';
-import { availabilityUrl } from '../../src/lib/inmobiliaria/search';
+import { availabilityUrl, infantCount } from '../../src/lib/inmobiliaria/search';
 const seasons = [{ start: '2026-12-01', end: '2027-02-01', nightlyRate: 750 }];
 const policy = { weeklyDiscountPct: 10, fortnightDiscountPct: 20 };
 function priced(n: number, rate = .15) {
@@ -69,11 +69,26 @@ test('freshness rejects stale, failed, changed, unknown and future sources', () 
   }
 });
 test('search, shared URL and clearing dates preserve pet and commission', () => {
-  const search={checkIn:'2026-12-26',checkOut:'2027-01-05',guests:3,commission:15.5,pet:true};
+  const search={checkIn:'2026-12-26',checkOut:'2027-01-05',guests:3,infants:2,commission:15.5,pet:true};
   for (const dates of [true,false]) {
     const u=new URL(availabilityUrl(search,dates),'https://tero.bot');
+    assert.equal(u.searchParams.get('infants'),'2');
     assert.equal(u.pathname,'/availability'); assert.equal(u.searchParams.get('pet'),'1');
     assert.equal(u.searchParams.get('commission'),'15.5'); assert.equal(u.searchParams.get('guests'),'3');
     assert.equal(u.searchParams.has('checkIn'),dates); assert.equal(u.searchParams.has('checkOut'),dates);
   }
+});
+
+test('infants normalize independently of paying guests', () => {
+  for (const value of [undefined, null, -1, '-1', '1.5', Infinity, 'bad', ['2'], Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(infantCount(value), 0);
+  }
+  assert.equal(infantCount('2'), 2);
+  assert.equal(infantCount(0), 0);
+  const search = {checkIn:'2026-12-26',checkOut:'2027-01-05',guests:4,infants:2,commission:15,pet:false};
+  const params = new URL(availabilityUrl(search), 'https://tero.bot').searchParams;
+  const options = rentalOptions([house('1')], Number(params.get('guests')), false, .15);
+  assert.equal(options.length, 1);
+  assert.equal(options[0].houses.length, 1);
+  assert.equal(options[0].total, 6750);
 });
