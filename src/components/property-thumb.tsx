@@ -21,7 +21,7 @@ export function PropertyThumb({
   /** Any string that changes when the thumbnail does — e.g. property's
    *  created_at, or a manually-bumped revision number. */
   cacheBuster?: string | null;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg" | "cover";
   alt?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -31,12 +31,14 @@ export function PropertyThumb({
     sm: "h-18 w-18", // doubled from h-9 — used in /admin/properties list
     md: "h-14 w-14",
     lg: "h-24 w-24",
+    cover: "aspect-video w-full",
   }[size];
   const iconClass = {
     xs: "h-3 w-3",
     sm: "h-8 w-8", // doubled with the dim
     md: "h-6 w-6",
     lg: "h-10 w-10",
+    cover: "h-10 w-10",
   }[size];
 
   if (failed || !url) {

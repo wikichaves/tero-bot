@@ -1,4 +1,81 @@
 'use client';
-import {useState,type FormEvent} from 'react';import {useRouter} from 'next/navigation';import type {RentalOption} from '@/lib/inmobiliaria/options';
-type Initial={checkIn:string;checkOut:string;guests:number;commission:number};
-export default function SearchForm({initial,results,error,warning}:{initial:Initial;results:RentalOption[]|null;error?:string;warning?:number}){const [form,setForm]=useState(initial),router=useRouter();const qs=()=>`/availability?checkIn=${encodeURIComponent(form.checkIn)}&checkOut=${encodeURIComponent(form.checkOut)}&guests=${form.guests}&commission=${form.commission}`;const submit=(e:FormEvent)=>{e.preventDefault();router.push(qs())};const clearDates=()=>{setForm({...form,checkIn:'',checkOut:''});router.push(`/availability?guests=${form.guests}&commission=${form.commission}`)};const shareHref=`/availability?checkIn=${encodeURIComponent(initial.checkIn)}&checkOut=${encodeURIComponent(initial.checkOut)}&guests=${initial.guests}&commission=${initial.commission}`;return <><form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-4"><label>Check-in<input required type="date" value={form.checkIn} onChange={e=>setForm({...form,checkIn:e.target.value})} className="mt-2 block w-full rounded border p-2"/></label><label>Check-out<input required type="date" value={form.checkOut} onChange={e=>setForm({...form,checkOut:e.target.value})} className="mt-2 block w-full rounded border p-2"/></label><label>Huéspedes<input type="number" min="1" max="16" step="1" value={form.guests} onChange={e=>setForm({...form,guests:Number(e.target.value)})} className="mt-2 block w-full rounded border p-2"/></label><label>Comisión agencia (%)<input type="number" min="0" max="100" step="0.01" value={form.commission} onChange={e=>setForm({...form,commission:Number(e.target.value)})} className="mt-2 block w-full rounded border p-2"/></label><button className="rounded bg-primary px-4 py-2 text-primary-foreground sm:col-span-4">Buscar disponibilidad</button>{form.checkIn&&form.checkOut&&<button type="button" onClick={clearDates} className="rounded border px-4 py-2">Limpiar fechas</button>}</form>{results&&initial.checkIn&&initial.checkOut&&<div className="mt-4 rounded-2xl border border-dashed p-4 text-sm"><p>Link para compartir</p><a className="break-all underline" href={shareHref}>{shareHref}</a></div>}{error&&<p className="mt-6 rounded border border-destructive p-4 text-destructive">{error}</p>}{warning? <p className="mt-4 text-sm text-muted-foreground">{warning} opción no se mostró porque no tenía tarifas completas o moneda consistente.</p>:null}{results&&<section className="mt-10 grid gap-5 sm:grid-cols-2">{!results.length&&<p>No encontramos casas para esas fechas.</p>}{results.map(o=><article key={o.houses.map(h=>h.id).join('-')} className="rounded-2xl border p-6"><h2 className="text-xl font-semibold">{o.houses.length===1?'Alternativa de una casa':'DOS CASAS REQUERIDAS'}</h2>{o.houses.some(h=>h.demo_only)&&<p className="mt-2 text-xs uppercase text-muted-foreground">Datos demo — no son tarifas reales</p>}{o.houses.map(h=><div key={h.id} className="mt-4"><p className="font-medium">{h.display_name} · capacidad {h.max_guests}</p><p className="text-sm text-muted-foreground">{h.floors===1?'Una planta: más amplia y mejor para familias con hijos pequeños':h.floors===2?'Dos plantas: mejores vistas':'Distribución de planta no confirmada'}</p></div>)}<p className="mt-5 text-2xl font-semibold">Total: {o.total.toFixed(2)} {o.houses[0].currency}</p>{o.houses.map(h=><p key={h.id} className="mt-2 text-sm text-muted-foreground">{h.quote.nights} noches · {h.quote.breakdown.filter(x=>x.nights>0).map(x=>`${x.nights} × ${x.nightlyRate} ${h.currency}`).join(' + ')}</p>)}<p className="mt-2 text-sm text-muted-foreground">Comisión agencia ({initial.commission}%): {o.agencyCommission.toFixed(2)} · Neto propietarios: {o.ownerNet.toFixed(2)}</p></article>)}</section>}</>}
+
+import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { PropertyThumb } from '@/components/property-thumb';
+import type { RentalOption } from '@/lib/inmobiliaria/options';
+import { availabilityUrl, type QuoteSearch } from '@/lib/inmobiliaria/search';
+
+export default function SearchForm({
+  initial, results, error, warning = 0,
+}: { initial: QuoteSearch; results: RentalOption[] | null; error?: string; warning?: number }) {
+  const t = useTranslations('rentalQuote');
+  const [form, setForm] = useState(initial);
+  const router = useRouter();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    router.push(availabilityUrl(form));
+  };
+  const clearDates = () => {
+    setForm({ ...form, checkIn: '', checkOut: '' });
+    router.push(availabilityUrl(form, false));
+  };
+  // Share the displayed quote, not unsaved form edits.
+  const shareHref = availabilityUrl(initial);
+  const inputClass = 'mt-2 block w-full rounded border p-2';
+
+  return <>
+    <form onSubmit={submit} className="mt-10 grid gap-4 rounded-2xl border p-6 sm:grid-cols-2 lg:grid-cols-5">
+      <label>{t('checkIn')}<input required type="date" value={form.checkIn}
+        onChange={e => setForm({ ...form, checkIn: e.target.value })} className={inputClass} /></label>
+      <label>{t('checkOut')}<input required type="date" value={form.checkOut}
+        onChange={e => setForm({ ...form, checkOut: e.target.value })} className={inputClass} /></label>
+      <label>{t('guests')}<input required type="number" min="1" max="16" step="1" value={form.guests}
+        onChange={e => setForm({ ...form, guests: Number(e.target.value) })} className={inputClass} /></label>
+      <label>{t('infants')}<input required type="number" min="0" step="1" value={form.infants}
+        aria-describedby="infants-help" onChange={e => setForm({ ...form, infants: Number(e.target.value) })} className={inputClass} />
+        <span id="infants-help" className="mt-1 block text-xs text-muted-foreground">{t('infantsHelp')}</span></label>
+      <label>{t('commissionLabel')}<input required type="number" min="0" max="100" step="0.01" value={form.commission}
+        onChange={e => setForm({ ...form, commission: Number(e.target.value) })} className={inputClass} /></label>
+      <div className="col-span-full">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.pet}
+          aria-describedby="pet-help" onChange={e => setForm({ ...form, pet: e.target.checked })} />{t('pet')}</label>
+        <p id="pet-help" className="mt-1 text-sm text-muted-foreground">{t('petHelp')}</p>
+      </div>
+      <button className="rounded bg-primary px-4 py-2 text-primary-foreground col-span-full">{t('search')}</button>
+      {(form.checkIn || form.checkOut) && <button type="button" onClick={clearDates} className="rounded border px-4 py-2 col-span-full">{t('clear')}</button>}
+    </form>
+    {results && initial.checkIn && initial.checkOut && <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm">
+      <p>{t('share')}</p><a className="break-all underline" href={shareHref}>{shareHref}</a>
+    </div>}
+    {error && <p role="alert" className="mt-6 rounded border border-destructive p-4 text-destructive">{error}</p>}
+    {warning > 0 && <p className="mt-4 text-sm text-muted-foreground">{t('incomplete', { count: warning })}</p>}
+    {results && <section className="mt-10 grid gap-5 sm:grid-cols-2">
+      {!results.length && <p>{t('empty')}</p>}
+      {results.map(o => <article key={o.houses.map(h => h.id).join('-')} className="rounded-2xl border p-6">
+        <h2 className="text-xl font-semibold">{t(o.houses.length === 1 ? 'single' : 'pair')}</h2>
+        {o.houses.some(h => h.demo_only) && <p className="mt-2 text-xs uppercase text-muted-foreground">{t('demo')}</p>}
+        {o.houses.some(h => !h.availabilityConfirmed) && <p className="mt-2 rounded border border-dashed p-2 text-sm">{t('unconfirmed')}</p>}
+        {o.houses.map(h => <div key={h.id} className="mt-4">
+          <PropertyThumb propertyId={h.property_id} size="cover" alt={h.display_name} />
+          <p className="mt-3 font-medium">{h.display_name} · {t('capacity', { guests: h.max_guests })}</p>
+          {h.orientation && ['north', 'east', 'west', 'south'].includes(h.orientation) &&
+            <p className="text-sm text-muted-foreground">{t('orientation', { value: t(`directions.${h.orientation}`) })}</p>}
+          <p className="text-sm text-muted-foreground">{t(h.floors === 1 ? 'oneFloor' : h.floors === 2 ? 'twoFloors' : 'unknownFloors')}</p>
+        </div>)}
+        <p className="mt-5 text-sm">{t('subtotal')}: {o.houses.reduce((n, h) => n + (h.quote.subtotal ?? h.quote.total + (h.quote.discount ?? 0)), 0).toFixed(2)} {o.houses[0].currency}</p>
+        <p className="text-sm">{t('discount')}: {o.houses.reduce((n, h) => n + (h.quote.discount ?? 0), 0).toFixed(2)} {o.houses[0].currency} ({o.houses.map(h => h.quote.discountPct ?? 0).join(' / ')}%)</p>
+        {o.petPropertyId && <p className="text-sm">{t('petFee', {
+          house: o.houses.find(h => h.property_id === o.petPropertyId)!.display_name,
+          nights: o.houses[0].quote.nights,
+        })}: {o.petFee.toFixed(2)} {o.houses[0].currency}</p>}
+        <p className="text-2xl font-semibold">{t('total')}: {o.total.toFixed(2)} {o.houses[0].currency}</p>
+        {o.houses.map(h => <p key={h.id} className="mt-2 text-sm text-muted-foreground">
+          {h.display_name} · {t('nights', { count: h.quote.nights })} · {h.quote.breakdown.filter(x => x.nights > 0).map(x => `${x.nights} × ${x.nightlyRate} ${h.currency}`).join(' + ')}
+        </p>)}
+        <p className="mt-2 text-sm text-muted-foreground">{t('commission', { percent: initial.commission })}: {o.agencyCommission.toFixed(2)} {o.houses[0].currency} · {t('net')}: {o.ownerNet.toFixed(2)} {o.houses[0].currency}</p>
+      </article>)}
+    </section>}
+  </>;
+}
