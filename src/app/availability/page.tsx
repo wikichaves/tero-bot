@@ -1,1 +1,2 @@
-export { default, dynamic } from '../inmobiliaria/page';
+export { default } from '../inmobiliaria/page';
+export const dynamic = 'force-dynamic';
