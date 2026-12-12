@@ -5,6 +5,7 @@ import { quote, validDate, type Season } from '@/lib/inmobiliaria/pricing';
 import { rentalOptions, type QuotedListing, type RentalOption } from '@/lib/inmobiliaria/options';
 import { availabilityConfirmed, occupiedPropertyIds } from '@/lib/inmobiliaria/availability';
 import SearchForm from './search-form';
+import ProjectDetails from './project-details';
 import { infantCount } from '@/lib/inmobiliaria/search';
 
 export const dynamic = 'force-dynamic';
@@ -107,6 +108,7 @@ export default async function InmobiliariaPage({
       <SearchForm key={`${checkIn}-${checkOut}-${guests}-${infants}-${commission}-${pet}`}
         initial={{ checkIn, checkOut, guests, infants, commission, pet }}
         results={options} error={error} warning={warning} />
+      <ProjectDetails />
     </main>
   );
 }
