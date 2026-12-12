@@ -6,21 +6,12 @@ import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PropertyThumb } from '@/components/property-thumb';
-
-// General grounds only, shared by the four Casa Bosque houses.
-const surroundings = [
-  { src: '/casa-bosque/gallery/native-trees.webp', caption: 'nativeTrees' },
-  { src: '/casa-bosque/gallery/garden-flowers.webp', caption: 'flowers' },
-  { src: '/casa-bosque/gallery/playground.webp', caption: 'playground' },
-  { src: '/casa-bosque/gallery/sea-view.webp', caption: 'seaView' },
-  { src: '/casa-bosque/gallery/garden-path.webp', caption: 'path' },
-  { src: '/casa-bosque/gallery/swings.webp', caption: 'swings' },
-] as const;
+import { isBosqueHouse, surroundings } from '@/lib/inmobiliaria/photos';
 
 export function PropertyGallery({ propertyId, name, eager = false }: { propertyId: string; name: string; eager?: boolean }) {
   const t = useTranslations('rentalQuote.gallery');
   const [index, setIndex] = useState(0);
-  const total = /^Casa Bosque [1-4]$/.test(name.trim()) ? surroundings.length + 1 : 1;
+  const total = isBosqueHouse(name) ? surroundings.length + 1 : 1;
   const photo = index > 0 ? surroundings[index - 1] : null;
   const move = (step: number) => setIndex(current => (current + step + total) % total);
 
