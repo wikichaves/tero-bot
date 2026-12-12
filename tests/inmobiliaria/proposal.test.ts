@@ -21,14 +21,18 @@ function fixture(guests = 16, commission = 15.5, stayNights = 3) {
     quote: quote(search, [{ start: '2027-02-01', end: '2027-03-01', nightlyRate: 320 }], commission / 100, { weeklyDiscountPct: 10, fortnightDiscountPct: 20 }),
   }));
   const options = rentalOptions(houses, guests, false, commission / 100);
-  const request: ProposalRequest = { search, selected: options.map(optionKey), agency: 'Mi inmobiliaria', contact: 'Consultas por WhatsApp', recipient: '', neutralNames: true };
+  const request: ProposalRequest = { search, selected: options.map(optionKey), agency: 'Mi inmobiliaria', contact: 'Consultas por WhatsApp', phone: '', recipient: '', neutralNames: true };
   return { options, request };
 }
 test('proposal request validates selections, dates and guest counts and rejects supplied totals', () => {
   const { request } = fixture();
   assert.ok(proposalRequestSchema.safeParse(request).success);
+  const legacyRequest = { ...request, phone: undefined };
+  assert.equal(proposalRequestSchema.parse(legacyRequest).phone, '');
+  assert.equal(proposalRequestSchema.parse({ ...request, phone: '  +598 99 123 456  ' }).phone, '+598 99 123 456');
   for (const invalid of [
     { ...request, total: 1 }, { ...request, selected: [] },
+    { ...request, phone: '1'.repeat(41) },
     { ...request, search: { ...request.search, guests: 0 } },
     { ...request, search: { ...request.search, children: 16 } },
     { ...request, search: { ...request.search, checkOut: '2027-02-11' } },
@@ -50,6 +54,7 @@ test('four-house tenant totals do not expose commission or owner payouts', () =>
   assert.equal(result.options[0].houses.length, 4);
   assert.equal(result.options[0].total, 3840);
   assert.equal(result.options[0].waivedCommission, undefined);
+  assert.equal(result.phone, '');
   const serialized = JSON.stringify(result);
   for (const forbidden of ['agencyCommission', 'ownerNet', 'commission', 'Casa Bosque', 'http', 'ical', 'wikichaves']) assert.ok(!serialized.includes(forbidden), forbidden);
 });
@@ -85,7 +90,7 @@ test('neutral names can be disabled explicitly, never adding owner contact infor
 });
 test('rendered PDF embeds every cover and shared photo without source links or internal finances', async () => {
   const { options, request } = fixture();
-  const proposal = tenantProposal(options, { ...request, agency: 'Inmobiliaria María 🏡' }, t);
+  const proposal = tenantProposal(options, { ...request, agency: 'Inmobiliaria María 🏡', phone: '+598 99 123 456' }, t);
   const image = await sharp({ create: { width: 160, height: 90, channels: 3, background: '#aabbcc' } }).jpeg().toBuffer();
   const assets = { covers: new Map(proposal.options[0].houses.map(h => [h.propertyId, image])), surroundings: Array.from({ length: 6 }, () => image) };
   const bytes = await renderProposalPdf(proposal, assets, t, 'es', new Date('2026-12-13T01:00:00Z'));
@@ -101,5 +106,6 @@ test('rendered PDF embeds every cover and shared photo without source links or i
   assert.ok(parsed.text.includes('3.840,00 USD'));
   assert.ok(parsed.text.includes('Montoya'));
   assert.ok(parsed.text.includes('12 dic 2026'));
+  assert.equal(parsed.text.split('Consultas por WhatsApp · Tel. +598 99 123 456').length - 1, doc.getPageCount());
   for (const forbidden of ['Casa Bosque', 'Comisión', 'Neto propietarios', '595,20', '3244', 'tero.bot', 'supabase', 'http']) assert.ok(!parsed.text.includes(forbidden), forbidden);
 });

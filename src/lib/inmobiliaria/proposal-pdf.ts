@@ -22,6 +22,7 @@ export async function renderProposalPdf(proposal: TenantProposal, assets: Propos
   const dateRange = `${date(proposal.search.checkIn)} - ${date(proposal.search.checkOut)}`;
   const preparedDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'America/Montevideo' }).format(now);
   const stay = t('proposal.stay', { nights: nights(proposal.search), guests: proposal.search.guests });
+  const contact = [proposal.contact, proposal.phone ? t('proposal.phoneValue', { phone: proposal.phone }) : ''].filter(Boolean).join(' · ');
 
   function text(page: PDFPage, value: string, x: number, top: number, size = 10, font: PDFFont = regular, width = CW, color = ink, maxLines = 20) {
     const lines: string[] = [];
@@ -164,7 +165,7 @@ export async function renderProposalPdf(proposal: TenantProposal, assets: Propos
   for (const [index, p] of pdf.getPages().entries()) {
     rule(p, 761);
     text(p, t('proposal.validity'), M, 771, 8, regular, CW, muted, 2);
-    if (proposal.contact) text(p, proposal.contact, M, 794, 8, regular, CW, ink, 2);
+    if (contact) text(p, contact, M, 794, 8, regular, CW, ink, 2);
     text(p, t('proposal.page', { page: index + 1, total: pdf.getPageCount() }), W - M - 90, 818, 8, regular, 90, muted);
   }
   // No application branding, property IDs, original image metadata or links.

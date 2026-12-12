@@ -18,6 +18,7 @@ export default function ExportProposal({ results, search }: { results: RentalOpt
   const chosen = selected.filter(key => availableKeys.has(key));
   const [agency, setAgency] = useState('');
   const [contact, setContact] = useState('');
+  const [phone, setPhone] = useState('');
   const [recipient, setRecipient] = useState('');
   const [neutralNames, setNeutralNames] = useState(true);
   const [pending, setPending] = useState(false);
@@ -28,7 +29,7 @@ export default function ExportProposal({ results, search }: { results: RentalOpt
     try {
       const response = await fetch('/availability/pdf', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ search, selected: chosen, agency, contact, recipient, neutralNames }),
+        body: JSON.stringify({ search, selected: chosen, agency, contact, phone, recipient, neutralNames }),
       });
       if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
         const body = await response.json().catch(() => null);
@@ -55,6 +56,7 @@ export default function ExportProposal({ results, search }: { results: RentalOpt
       <fieldset disabled={pending} className="space-y-3">
         <label className="block text-xs">{t('proposal.agency')}<input className={inputClass} value={agency} maxLength={80} onChange={e => setAgency(e.target.value)} /></label>
         <label className="block text-xs">{t('proposal.contact')}<input className={inputClass} value={contact} maxLength={140} onChange={e => setContact(e.target.value)} /></label>
+        <label className="block text-xs">{t('proposal.phone')}<input type="tel" autoComplete="tel" className={inputClass} value={phone} maxLength={40} onChange={e => setPhone(e.target.value)} /></label>
         <label className="block text-xs">{t('proposal.recipient')}<input className={inputClass} value={recipient} maxLength={80} onChange={e => setRecipient(e.target.value)} /></label>
         <div>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={neutralNames} onChange={e => setNeutralNames(e.target.checked)} className="mt-1 accent-primary" />{t('proposal.neutralNames')}</label>

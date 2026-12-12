@@ -13,6 +13,7 @@ export const proposalRequestSchema = z.object({
   }).strict().refine(s => !searchIssues(s).length && nights(s) <= 366),
   selected: z.array(z.string().min(1).max(150)).min(1).max(20),
   agency: z.string().trim().max(80), contact: z.string().trim().max(140),
+  phone: z.string().trim().max(40).default(''),
   recipient: z.string().trim().max(80), neutralNames: z.boolean(),
 }).strict();
 
@@ -31,7 +32,7 @@ export type TenantOption = {
   petFee: number; total: number; waivedCommission?: number; demo: boolean;
 };
 export type TenantProposal = {
-  agency: string; contact: string; recipient: string; search: Pick<QuoteSearch, 'checkIn' | 'checkOut' | 'guests' | 'infants' | 'children' | 'pet'>;
+  agency: string; contact: string; phone: string; recipient: string; search: Pick<QuoteSearch, 'checkIn' | 'checkOut' | 'guests' | 'infants' | 'children' | 'pet'>;
   options: TenantOption[];
 };
 
@@ -63,7 +64,7 @@ export function tenantProposal(options: RentalOption[], request: ProposalRequest
   }));
   const cents = (value: number) => Math.round(value * 100) / 100;
   return {
-    agency: request.agency, contact: request.contact, recipient: request.recipient,
+    agency: request.agency, contact: request.contact, phone: request.phone, recipient: request.recipient,
     search: {
       checkIn: request.search.checkIn, checkOut: request.search.checkOut, guests: request.search.guests,
       children: request.search.children, infants: request.search.infants, pet: request.search.pet,
