@@ -5,7 +5,7 @@ type Property = { id: string; name: string; country: string };
 type Props = { properties: Property[]; rates: Season[]; initialCheckIn?: string; initialCheckOut?: string; initialGuests?: string; initialCommission?: string };
 // Until capacity is modeled in the properties table, these are the currently operated homes' real capacities.
 const CAPACITY_PER_HOME = 8;
-export function InmobiliariaQuote({ properties, rates, initialCheckIn = "", initialCheckOut = "", initialGuests = "1", initialCommission = "15.5" }: Props) {
+export function InmobiliariaQuote({ rates, initialCheckIn = "", initialCheckOut = "", initialGuests = "1", initialCommission = "15.5" }: Props) {
  const [checkIn,setCheckIn]=useState(initialCheckIn); const [checkOut,setCheckOut]=useState(initialCheckOut); const [guests,setGuests]=useState(initialGuests); const [commission,setCommission]=useState(initialCommission);
  const sync=(ci:string,co:string,g:string,c=commission)=>{ const p=new URLSearchParams(); if(ci)p.set("arrival",ci); if(co)p.set("departure",co); if(g)p.set("guests",g); if(c)p.set("commission",c); window.history.replaceState(null,"",`${window.location.pathname}${p.toString()?`?${p}`:""}`); };
  const update=(ci:string,co:string,g:string,c=commission)=>{setCheckIn(ci);setCheckOut(co);setGuests(g);setCommission(c);sync(ci,co,g,c)};

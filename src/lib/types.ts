@@ -6,7 +6,7 @@
  * en los validadores de input. Los profiles existentes con role=limpieza
  * ya fueron migrados a mantenimiento.
  */
-export type UserRole = "admin" | "gestor" | "mantenimiento" | "guest";
+export type UserRole = "admin" | "gestor" | "mantenimiento" | "guest" | "agency";
 
 export type Profile = {
   id: string;
@@ -27,6 +27,10 @@ export type Profile = {
 };
 
 export type Property = {
+  bedrooms?: number | null;
+  max_guests?: number | null;
+  pets_allowed?: boolean | null;
+  floors?: 1 | 2 | null;
   is_rental: boolean;
   id: string;
   name: string;

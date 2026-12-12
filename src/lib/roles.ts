@@ -22,6 +22,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   gestor: "Manager",
   mantenimiento: "Staff",
   guest: "Guest",
+  agency: "Agency",
 };
 
 /** Orden canónico de roles en dropdowns y validators. */
@@ -31,3 +32,8 @@ export const ALL_ROLES: readonly UserRole[] = [
   "mantenimiento",
   "guest",
 ] as const;
+
+/** Display order: broader operational access first; Agency is read-only. */
+export const ROLE_PRIORITY: Record<UserRole, number> = {
+  admin: 0, gestor: 1, mantenimiento: 2, agency: 3, guest: 4,
+};

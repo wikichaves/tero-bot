@@ -50,6 +50,7 @@
     "error": "No se pudo guardar la cámara. Tus cambios siguen en el formulario; volvé a intentar."
   },
   "common": {
+    "close": "Cerrar",
     "appName": "tero.bot",
     "tagline": "Operativa para alquileres temporarios.",
     "signIn": "Iniciar sesión",
@@ -63,6 +64,8 @@
     "back": "Volver"
   },
   "nav": {
+    "operations": "Operación",
+    "rentals": "Alquileres",
     "openMenu": "Abrir menú",
     "home": "Inicio",
     "tasks": "Tareas",
@@ -85,7 +88,8 @@
     "whatsappInbox": "WhatsApp Inbox",
     "whatsappTemplates": "WhatsApp Templates",
     "overdueTooltip": "Hay tareas vencidas",
-    "reservations": "Reservas"
+    "reservations": "Reservas",
+    "availability": "Disponibilidad"
   },
   "adminPage": {
     "title": "Administración",
@@ -119,6 +123,10 @@
       "whatsapp": {
         "title": "Plantillas de WhatsApp",
         "description": "Administrá las plantillas de mensajes automáticos."
+      },
+      "agencies": {
+        "title": "Inmobiliarias y tarifas",
+        "description": "Calendario y tarifas de las casas autorizadas. Acceso de solo consulta."
       }
     }
   },
@@ -367,7 +375,30 @@
     },
     "privateNote": "tero.bot es un motor operativo privado, no un SaaS público: no hay registro abierto.",
     "selfHostNote": "El código es source-available — podés descargarlo, forkearlo y self-hostear tu propia instancia.",
-    "viewCode": "Ver el código en GitHub →"
+    "viewCode": "Ver el código en GitHub →",
+    "recovery": {
+      "forgot": "Olvidé mi contraseña",
+      "title": "Recuperar contraseña",
+      "instructions": "Abrí WhatsApp y enviá el mensaje desde el teléfono registrado en tu cuenta. Te responderemos con un enlace de un solo uso para elegir una contraseña nueva. No necesitás email.",
+      "openWhatsApp": "Recuperar por WhatsApp",
+      "noAccess": "Si ya no tenés acceso a ese número, contactá al administrador para actualizar tu teléfono.",
+      "back": "Volver al login",
+      "resetTitle": "Nueva contraseña",
+      "passwordHint": "Usá entre 12 y 128 caracteres.",
+      "newPassword": "Nueva contraseña",
+      "confirmPassword": "Repetir contraseña",
+      "saving": "Guardando…",
+      "save": "Guardar contraseña",
+      "success": "Contraseña actualizada. Ya podés ingresar con tu teléfono y la nueva contraseña.",
+      "invalid": "El enlace o la contraseña no son válidos. Usá entre 12 y 128 caracteres.",
+      "expired": "El enlace venció o ya fue utilizado. Pedí uno nuevo por WhatsApp.",
+      "failed": "No pudimos guardar la contraseña. Pedí un enlace nuevo e intentá otra vez.",
+      "mismatch": "Las contraseñas no coinciden.",
+      "requestAnother": "Pedir otro enlace",
+      "whatsappLink": "Para cambiar tu contraseña de tero.bot, abrí este enlace de un solo uso:\n{link}\nNo lo compartas. Si vence, enviá nuevamente «recuperar contraseña».",
+      "whatsappUnavailable": "Si este teléfono está asociado a una cuenta de tero.bot, podés recuperar tu acceso. Esperá 10 minutos antes de volver a pedir un enlace; si no lo recibís, contactá al administrador.",
+      "whatsappFailed": "No pudimos generar el enlace de recuperación. Volvé a enviar «recuperar contraseña» en unos minutos."
+    }
   },
   "rooms": {
     "title": "Ambientes",
@@ -560,8 +591,9 @@
       "name": "Nombre",
       "role": "Rol",
       "properties": "Propiedades",
-      "whatsapp": "WhatsApp",
-      "created": "Creado"
+      "whatsapp": "Teléfono",
+      "created": "Creado",
+      "actions": "Acciones"
     },
     "scope": {
       "all": "todas",
@@ -585,12 +617,14 @@
     "edit": {
       "title": "Editar usuario",
       "submit": "Guardar",
-      "submitting": "Guardando…"
+      "submitting": "Guardando…",
+      "created": "Creado el {date}"
     },
     "fields": {
       "name": "Nombre",
       "phone": "Teléfono (WhatsApp)",
       "phoneHintCreate": "Obligatorio. Usado para login y para mensajes del bot.",
+      "emailEdit": "Email",
       "phoneOptional": "WhatsApp (opcional)",
       "email": "Email (opcional)",
       "emailHint": "Si no lo cargás, el usuario solo va a poder loguearse con teléfono.",
@@ -608,6 +642,39 @@
       "updated": "Usuario actualizado.",
       "deleted": "Usuario eliminado.",
       "activationLinkCopied": "Link de activación copiado"
+    },
+    "permissions": {
+      "title": "Permisos por rol",
+      "subtitle": "Resumen del acceso actual. Staff y Agency tienen funciones distintas: el orden no implica que un rol incluya todos los permisos del siguiente.",
+      "role": "Rol",
+      "scope": "Propiedades",
+      "can": "Qué puede ver y hacer",
+      "cannot": "Qué no puede ver o hacer",
+      "admin": {
+        "scope": "Todas",
+        "can": "Administrar usuarios, propiedades y configuración; gestionar operación, alquileres, finanzas y mensajes de WhatsApp.",
+        "cannot": "Sin restricciones por rol."
+      },
+      "gestor": {
+        "scope": "Asignadas",
+        "can": "Gestionar tareas de su equipo, reservas, disponibilidad, ambientes, cámaras, energía, facturas, gastos e ingresos; acceder a leads.",
+        "cannot": "Administrar usuarios o propiedades, configuración global ni bandeja de WhatsApp."
+      },
+      "mantenimiento": {
+        "scope": "Asignadas",
+        "can": "Ver sus tareas, reportar tareas y actualizar el estado de las propias.",
+        "cannot": "Ver tareas de otros, reservas, disponibilidad, finanzas, cámaras o administración."
+      },
+      "agency": {
+        "scope": "Habilitadas para la agencia activa",
+        "can": "Consultar disponibilidad y tarifas; buscar estadías.",
+        "cannot": "Modificar reservas o tarifas; acceder a tareas, finanzas, cámaras, datos de huéspedes o administración."
+      },
+      "guest": {
+        "scope": "Asignadas para el bot",
+        "can": "Consultar ambientes y ayuda por WhatsApp.",
+        "cannot": "Entrar al panel web ni administrar propiedades."
+      }
     }
   },
   "whatsapp": {
@@ -709,6 +776,21 @@
       "configured": "configurada",
       "rental": "Alquiler",
       "notRental": "No se alquila"
+    },
+    "sort": {
+      "handle": "Reordenar {name}",
+      "help": "Arrastrá el agarre para cambiar el orden. Con teclado, usá las flechas arriba y abajo.",
+      "saved": "Orden guardado",
+      "failed": "No se pudo guardar el orden. Actualizá e intentá de nuevo."
+    },
+    "sync": {
+      "label": "Sincronizar",
+      "pending": "Sincronizando {done}/{total}…",
+      "hint": "Actualizar los calendarios iCal de Airbnb",
+      "empty": "No hay calendarios iCal configurados",
+      "success": "Calendarios sincronizados: {count}.",
+      "partial": "Sincronizados: {success} de {total}. Revisar: {names}.",
+      "failed": "No se pudieron sincronizar los calendarios. Revisar: {names}."
     }
   },
   "adminPropertyForm": {
@@ -729,7 +811,16 @@
       "tariffPerKwh": "Tarifa por kWh (opcional)",
       "tariffPerKwhHint": "Si lo dejás vacío, /energy usa el fallback global.",
       "isRental": "Se alquila",
-      "isRentalHint": "Habilita nuevas reservas. Al desmarcar, se conservan el historial, los consumos y el control remoto."
+      "isRentalHint": "Habilita nuevas reservas. Al desmarcar, se conservan el historial, los consumos y el control remoto.",
+      "bedrooms": "Cantidad de cuartos",
+      "maxGuests": "Máximo de personas",
+      "petsAllowed": "Se admiten mascotas",
+      "floors": "Plantas",
+      "notSpecified": "Sin especificar",
+      "yes": "Sí",
+      "no": "No",
+      "oneFloor": "Una planta",
+      "twoFloors": "Dos plantas"
     },
     "placeholders": {
       "airbnbListingId": "ej. 1526467",
@@ -1363,7 +1454,7 @@
   },
   "newExpenseDialog": {
     "title": "Cargar gasto",
-    "description": "Mandale una foto del ticket al WhatsApp de tero.bot y aparece acá para revisar.",
+    "description": "Registrá el gasto y adjuntá una foto o PDF del comprobante.",
     "fields": {
       "date": "Fecha",
       "vendor": "Comercio",
@@ -1458,5 +1549,114 @@
     "next": "Siguiente",
     "historyHelp": "Incluye todo el historial guardado. Airbnb actualiza fechas por calendario y datos por correo; las reservas antiguas que ya no están en el calendario requieren sus correos o una carga manual.",
     "notRental": "Esta propiedad no está habilitada para alquiler."
+  },
+  "availability": {
+    "compare": "Comparar",
+    "calendar": "Calendario",
+    "view": "Vista de disponibilidad",
+    "swipeHint": "Deslizá las fechas para comparar. Tocá una casa para ver su calendario.",
+    "gridRates": "Tarifas por noche ({currencies}).",
+    "stayResults": "Disponibilidad para tu estadía",
+    "nights": "{count, plural, one {# noche} other {# noches}}",
+    "noStay": "No hay casas con disponibilidad confirmada para toda la estadía.",
+    "stayTotal": "por la estadía",
+    "incompleteRates": "Tarifa a confirmar",
+    "totalNote": "Solo alojamiento; no incluye otros cargos. Confirmá disponibilidad antes de reservar.",
+    "checkIn": "Entrada",
+    "checkOut": "Salida",
+    "searchStay": "Buscar estadía",
+    "clearStay": "Limpiar fechas",
+    "invalidStay": "Elegí una salida posterior a la entrada y una estadía de hasta 330 noches.",
+    "refresh": "Actualizar",
+    "title": "Disponibilidad",
+    "description": "Calendario y tarifas de las casas autorizadas. Acceso de solo consulta.",
+    "manage": "Inmobiliarias y tarifas",
+    "signOut": "Cerrar sesión",
+    "monthYear": "Mes y año",
+    "month": "Mes",
+    "property": "Casa",
+    "all": "Todas las casas",
+    "filter": "Ver calendario",
+    "noAccess": "No tenés casas asignadas o tu acceso está desactivado.",
+    "mobileHint": "En celular mostramos una casa. Elegí otra en el filtro.",
+    "available": "Libre",
+    "reservation": "Reservada",
+    "block": "Bloqueada",
+    "unknown": "Sin confirmar",
+    "past": "Pasado",
+    "current": "Disponibilidad actualizada",
+    "uncertain": "Disponibilidad sin confirmar: falta una sincronización vigente o hay un calendario no compatible.",
+    "lastSync": "Última sincronización",
+    "rates": "Tarifas por temporada",
+    "perNight": "por noche",
+    "noRates": "Sin tarifa publicada para este mes.",
+    "noRate": "Sin tarifa",
+    "icalHelp": "iCal no es instantáneo: Airbnb puede demorar unas 3 horas en importar cambios. No sincroniza precios. Las fechas sin confirmar requieren revisión antes de ofrecerlas.",
+    "saveError": "No se pudo guardar. Revisá los datos y reintentá.",
+    "overlap": "Las fechas se superponen con otro intervalo existente.",
+    "invalid": "Revisá los datos: fechas válidas, fin posterior al inicio y teléfono internacional (+598…).",
+    "saving": "Guardando…",
+    "saved": "Guardado.",
+    "feedHelp": "Copiá este enlace privado a Airbnb → Importar calendario. Se muestra una sola vez. Crear otro invalida el anterior.",
+    "loadError": "No se pudo cargar la disponibilidad.",
+    "properties": "Casas autorizadas",
+    "start": "Desde",
+    "end": "Hasta (exclusivo)",
+    "newAgency": "Nueva inmobiliaria",
+    "create": "Crear acceso",
+    "name": "Nombre",
+    "email": "Email",
+    "phone": "Teléfono internacional",
+    "password": "Contraseña (mínimo 12 caracteres)",
+    "credentialsHelp": "No se envía ninguna invitación automática. Compartí el acceso por un canal privado.",
+    "save": "Guardar acceso",
+    "active": "Acceso activo",
+    "addRate": "Agregar tarifa",
+    "amount": "Precio por noche",
+    "currency": "Moneda",
+    "blocks": "Bloqueos",
+    "addBlock": "Agregar bloqueo",
+    "exclusiveEnd": "La fecha final es exclusiva: ese día vuelve a estar disponible, salvo otra reserva o bloqueo. Para editar, eliminá el intervalo y crealo de nuevo.",
+    "remove": "Eliminar",
+    "feeds": "Calendarios para Airbnb",
+    "rotateFeed": "Crear / reemplazar enlace privado",
+    "revokeFeed": "Revocar enlace",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "year": "Año",
+    "updating": "Actualizando…",
+    "showMonths": "Mostrar",
+    "monthCount": "{count, plural, one {1 mes} other {# meses}}",
+    "loadMore": "Cargar más",
+    "choosePeriod": "Elegí el día de entrada y después el de salida.",
+    "chooseArrival": "Seleccioná la entrada",
+    "chooseDeparture": "Seleccioná la salida",
+    "previousPeriod": "Período anterior",
+    "nextPeriod": "Período siguiente",
+    "propertyDetails": {
+      "guestsCompact": "{count, plural, one {# persona} other {# personas}}",
+      "guests": "Máx. {count, plural, one {# persona} other {# personas}}",
+      "bedrooms": "{count, plural, one {# cuarto} other {# cuartos}}",
+      "oneFloor": "Una planta",
+      "twoFloors": "Dos plantas",
+      "petsAllowed": "Se admiten mascotas",
+      "noPets": "No se admiten mascotas"
+    },
+    "petPolicy": "Se admite máximo una mascota por familia a un costo extra de $10 USD por noche"
+  },
+  "expenseReceipt": {
+    "label": "Comprobante",
+    "help": "PDF, JPG o PNG de hasta 10 MB. Un archivo por gasto. Si cargás un archivo, se mostrará en lugar del enlace.",
+    "view": "Ver comprobante",
+    "attach": "Adjuntar comprobante",
+    "replace": "Reemplazar comprobante",
+    "uploading": "Guardando…",
+    "saved": "Comprobante adjunto.",
+    "chooseFile": "Elegí un archivo para adjuntar.",
+    "invalidFile": "Usá un PDF, JPG o PNG válido de hasta 10 MB.",
+    "unavailable": "No tenés acceso a este gasto o ya no existe.",
+    "uploadFailed": "No se pudo subir el comprobante. Intentá de nuevo.",
+    "saveFailed": "No se pudo guardar. Tus datos siguen en el formulario; intentá de nuevo.",
+    "changed": "El gasto cambió mientras subías el archivo. Recargá la página antes de intentar de nuevo."
   }
 }

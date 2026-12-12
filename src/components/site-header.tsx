@@ -21,15 +21,12 @@ import { UserDropdown } from "@/components/user-dropdown";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
-import { getActiveCountry } from "@/lib/country";
+import { getActiveCountry, getAllowedCountries } from "@/lib/country";
 import { CountrySwitcher } from "@/components/country-switcher";
 
-/**
- * Navegación primaria: Tareas, Ambientes, Reservas y Cámaras quedan como
- * leaves; Dinero y Comercial agrupan destinos relacionados. Admin abre un
- * índice descriptivo de superficies de baja frecuencia. En mobile se conserva
- * la misma jerarquía dentro de un Sheet.
- */
+/** Navegación agrupada por rol, con la misma jerarquía en desktop y móvil.
+ * Los permisos existentes deciden los destinos; un grupo con un solo destino
+ * se presenta como link directo. */
 
 type NavLeaf = {
   href: string;
@@ -43,14 +40,15 @@ type NavGroup = {
   items: NavLeaf[];
 };
 
-export async function SiteHeader({ profile }: { profile: Profile }) {
+export async function SiteHeader({ profile, countryScope }: { profile: Profile; countryScope?: string[] | null }) {
   const t = await getTranslations("nav");
   // WIK-74: "limpieza" se unificó en "mantenimiento". Antes el chequeo
   // era `role === "limpieza" || role === "mantenimiento"`.
   const isStaff = profile.role === "mantenimiento";
-  const homeHref = isStaff ? "/my-tasks" : "/dashboard";
-  const allowedCountryIds = await getAllowedPropertyIds(profile);
+  const homeHref = profile.role === "agency" ? "/availability" : isStaff ? "/my-tasks" : "/dashboard";
+  const allowedCountryIds = countryScope === undefined ? await getAllowedPropertyIds(profile) : countryScope;
   const activeCountry = await getActiveCountry(allowedCountryIds);
+  const allowedCountries = await getAllowedCountries(allowedCountryIds);
 
   // Counts for the nav badges. We track overdue separately so we can color
   // the badge red when something needs urgent attention.
@@ -112,38 +110,28 @@ export async function SiteHeader({ profile }: { profile: Profile }) {
       ]
     : [];
 
-  // El dropdown "Tareas" desaparece — admin/gestor también usan un
-  // leaf directo. (El JSX que lo renderizaba se eliminó abajo.)
-
-  const operationalLeaves: NavLeaf[] =
-    profile.role === "admin" || profile.role === "gestor"
-      ? [
-          // WIK-109: leaf "Tareas" para admin y gestor también
-          // (mantenimiento ya lo tiene en `staffLeaves`). Badge =
-          // tareas asignadas a mí — admin con 0 asignadas no ve badge.
-          //
-          // WIK-162: las superficies de uso más frecuente quedan como
-          // leaves directos, en este orden.
-          {
-            href: "/tasks",
-            label: t("tasks"),
-            badge: myOpen,
-            urgent: myOverdue > 0,
-          },
-          {
-            href: "/rooms",
-            label: t("rooms"),
-            badge: alarmsActive,
-            urgent: alarmsActive > 0,
-          },
-          { href: "/reservations", label: t("reservations") },
-          { href: "/cameras", label: t("cameras") },
-        ]
-      : [];
+  const operationalLeaves: NavLeaf[] = profile.role === "agency"
+    ? [{ href: "/availability", label: t("availability") }]
+    : [];
 
   const navGroups: NavGroup[] =
     profile.role === "admin" || profile.role === "gestor"
       ? [
+          {
+            label: t("operations"),
+            items: [
+              { href: "/tasks", label: t("tasks"), badge: myOpen, urgent: myOverdue > 0 },
+              { href: "/rooms", label: t("rooms"), badge: alarmsActive, urgent: alarmsActive > 0 },
+              { href: "/cameras", label: t("cameras") },
+            ],
+          },
+          {
+            label: t("rentals"),
+            items: [
+              { href: "/reservations", label: t("reservations") },
+              { href: "/availability", label: t("availability") },
+            ],
+          },
           {
             label: t("money"),
             items: [
@@ -191,7 +179,7 @@ export async function SiteHeader({ profile }: { profile: Profile }) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="md:hidden"
+                className="lg:hidden"
                 aria-label={t("openMenu")}
               />
             }
@@ -208,7 +196,9 @@ export async function SiteHeader({ profile }: { profile: Profile }) {
                   <MobileNavLink key={it.href} item={it} />
                 ))}
               </div>
-              {navGroups.map((group) => (
+              {navGroups.filter(group => group.items.length > 0).map((group) => group.items.length === 1 ? (
+                <MobileNavLink key={group.label} item={group.items[0]} />
+              ) : (
                 <div key={group.label} className="flex flex-col gap-1">
                   <p className="px-3 py-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     {group.label}
@@ -238,21 +228,23 @@ export async function SiteHeader({ profile }: { profile: Profile }) {
         </Link>
 
         {/* Desktop inline nav. */}
-        <nav className="hidden min-w-0 items-center gap-5 overflow-x-auto text-sm font-medium text-muted-foreground md:flex">
+        <nav className="hidden min-w-0 items-center gap-4 whitespace-nowrap text-sm font-medium text-muted-foreground lg:flex">
           {staffLeaves.map((it) => (
             <NavLink key={it.href} {...it} overdueTooltip={t("overdueTooltip")} />
           ))}
           {operationalLeaves.map((it) => (
             <NavLink key={it.href} {...it} overdueTooltip={t("overdueTooltip")} />
           ))}
-          {navGroups.map((group) => (
+          {navGroups.filter(group => group.items.length > 0).map((group) => group.items.length === 1 ? (
+            <NavLink key={group.label} {...group.items[0]} overdueTooltip={t("overdueTooltip")} />
+          ) : (
             <NavDropdown key={group.label} group={group} />
           ))}
           {adminLeaf && <NavLink {...adminLeaf} />}
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        {!isStaff && <CountrySwitcher country={activeCountry} />}
+        {!isStaff && <CountrySwitcher country={activeCountry} countries={allowedCountries} />}
         {/* WIK-151: ModeToggle se movió al footer global (junto con
             LanguageSelector). Acá queda solo el user dropdown. */}
         {/* WIK-112: el span con email + form Salir se reemplazó por un

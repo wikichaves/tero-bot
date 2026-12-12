@@ -6,6 +6,7 @@ import {
   handleBillInbound,
 } from "@/lib/bills/handle-inbound";
 import { inferUtilityFromSender } from "@/lib/bills/parse-email";
+import { handleWikibotInbound } from "@/lib/portal-bosque/handle-inbound";
 import {
   extractRecipient,
   localPart,
@@ -54,6 +55,7 @@ export const maxDuration = 60;
  * handler:
  *
  *   airbnb@                              → handleAirbnbInbound
+ *   wikibot@                              → Portal Bosque / Gmail verification
  *   bills@ / facturas@ / luz@ / agua@ /  → handleBillInbound
  *     internet@ / alarma@
  *
@@ -79,14 +81,13 @@ export async function POST(req: NextRequest) {
   const recipient = extractRecipient(body);
   const alias = localPart(recipient);
 
-  // Wrap the dispatch in a top-level try/catch so internal bugs (a regex
-  // backtrack, a transient DB error, a malformed attachment) never bubble
-  // up as a 5xx — Postmark would retry forever on those, even though the
-  // retry can't fix the underlying problem. We always ack with 200 and
-  // rely on logs + DB rows for triage.
+  // Unexpected failures must remain retryable; never acknowledge lost work.
   try {
     if (alias === "airbnb") {
       return await handleAirbnbInbound(body, admin);
+    }
+    if (alias === "wikibot") {
+      return await handleWikibotInbound(body, admin);
     }
     if (alias && BILL_ROUTE_ALIASES.has(alias)) {
       return await handleBillInbound(body, admin, alias);
@@ -123,11 +124,10 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json(
       {
-        ok: true,
-        internal_error: true,
-        message: (err as Error).message,
+        ok: false,
+        error: "inbound processing failed",
       },
-      { status: 200 },
+      { status: 503 },
     );
   }
 

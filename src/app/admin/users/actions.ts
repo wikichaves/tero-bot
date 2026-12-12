@@ -191,12 +191,9 @@ export async function createUser(formData: FormData) {
 
 const updateProfileSchema = z.object({
   id: z.string().uuid(),
+  email: z.string().trim().toLowerCase().pipe(z.string().email("Email inválido.").or(z.literal(""))).optional(),
   full_name: z.string().min(1, "Falta el nombre.").max(100),
-  whatsapp: z
-    .string()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
+  whatsapp: z.string().trim().min(1, "El teléfono es obligatorio."),
   // WIK-155: idioma preferido. Opcional — si no viene, no se toca.
   language: z
     .string()
@@ -207,11 +204,12 @@ const updateProfileSchema = z.object({
     ),
   // WIK-248: el rol se edita dentro del modal (antes era un dropdown
   // aparte en el row). Opcional — si no viene, no se toca.
-  role: z.enum(ROLES).optional(),
+  role: z.enum([...ROLES, "agency"]).optional(),
 });
 
 export async function updateProfile(input: {
   id: string;
+  email?: string;
   full_name: string;
   whatsapp: string;
   language?: string;
@@ -230,6 +228,10 @@ export async function updateProfile(input: {
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   }
+  const whatsapp = normalizePhone(parsed.data.whatsapp);
+  if (!whatsapp) {
+    return { error: "Teléfono inválido. Usá formato +598... o 099..." };
+  }
   // WIK-248: mismo guard que tenía `updateRole` — un admin no puede
   // quitarse a sí mismo el rol de admin (se quedaría sin acceso).
   if (
@@ -239,40 +241,58 @@ export async function updateProfile(input: {
   ) {
     return { error: "No podés quitarte el rol de admin a vos mismo." };
   }
+  const ids = input.propertyIds === undefined ? null : z.array(z.string().uuid()).safeParse(input.propertyIds);
+  if (ids && !ids.success) return {error:"Propiedades inválidas."};
+  if (input.telegram_chat_id != null && !Number.isSafeInteger(input.telegram_chat_id)) return {error:"Chat ID inválido."};
   const admin = createAdminClient();
-  const { error } = await admin
-    .from("profiles")
-    .update({
-      full_name: parsed.data.full_name,
-      whatsapp: normalizePhone(parsed.data.whatsapp),
-      ...(parsed.data.language ? { language: parsed.data.language } : {}),
-      ...(parsed.data.role ? { role: parsed.data.role } : {}),
-      // WIK-311: `undefined` = no tocar; `null` = limpiar; número = setear.
-      ...(input.telegram_chat_id !== undefined
-        ? { telegram_chat_id: input.telegram_chat_id }
-        : {}),
-    })
-    .eq("id", parsed.data.id);
-  if (error) return { error: error.message };
-
-  // WIK-242: reemplazar el scope completo (delete + insert) si vino el
-  // array. `undefined` (admin) no toca nada.
-  if (input.propertyIds !== undefined) {
-    const ids = input.propertyIds.filter((v) => /^[0-9a-f-]{36}$/i.test(v));
-    const { error: delErr } = await admin
-      .from("profile_properties")
-      .delete()
-      .eq("profile_id", parsed.data.id);
-    if (delErr) return { error: `scope delete falló: ${delErr.message}` };
-    if (ids.length > 0) {
-      const { error: insErr } = await admin
-        .from("profile_properties")
-        .insert(ids.map((pid) => ({ profile_id: parsed.data.id, property_id: pid })));
-      if (insErr) return { error: `scope insert falló: ${insErr.message}` };
+  const {error} = await admin.rpc("update_user_profile_admin", {
+    p_id: parsed.data.id,
+    p_patch: {
+      full_name:parsed.data.full_name,
+      whatsapp,
+      ...(parsed.data.language ? {language:parsed.data.language} : {}),
+      ...(parsed.data.role ? {role:parsed.data.role} : {}),
+      ...(input.telegram_chat_id !== undefined ? {telegram_chat_id:input.telegram_chat_id} : {}),
+    },
+    p_properties: ids?.success ? ids.data : null,
+  });
+  if (error) return {error:error.message};
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/agencies");
+  revalidatePath("/availability");
+  // Auth owns login credentials; keep the profile lookup used by phone login
+  // synchronized. Never report a failed email change as a successful save.
+  if (parsed.data.email !== undefined) {
+    // Blank means phone-only login, just like user creation.
+    const email = parsed.data.email || synthesizeEmail(whatsapp);
+    const { data, error: lookupError } = await admin.auth.admin.getUserById(parsed.data.id);
+    if (lookupError || !data.user?.email) {
+      return { error: "Perfil guardado, pero no se pudo consultar el email de acceso. Reintentá." };
+    }
+    const previousEmail = data.user.email;
+    const emailChanged = previousEmail !== email;
+    if (emailChanged) {
+      const { error: authError } = await admin.auth.admin.updateUserById(parsed.data.id, {
+        email,
+        email_confirm: true,
+      });
+      if (authError) return { error: `Perfil guardado, pero no se pudo cambiar el email: ${authError.message}` };
+    }
+    const { data: updatedProfile, error: emailError } = await admin.from("profiles")
+      .update({ email }).eq("id", parsed.data.id).select("id").single();
+    if (emailError || !updatedProfile) {
+      if (emailChanged) {
+        const { error: rollbackError } = await admin.auth.admin.updateUserById(parsed.data.id, {
+          email: previousEmail,
+          email_confirm: true,
+        });
+        if (rollbackError) {
+          return { error: "No se pudo sincronizar ni restaurar el email de acceso. Revisá el usuario antes de continuar." };
+        }
+      }
+      return { error: "Perfil guardado, pero no se pudo sincronizar el email. Reintentá." };
     }
   }
-
-  revalidatePath("/admin/users");
   return { ok: true };
 }
 
