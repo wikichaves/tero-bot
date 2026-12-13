@@ -12,10 +12,7 @@ import {
   upsertConversation,
 } from "@/lib/whatsapp";
 import { buildWelcomeContent } from "@/lib/whatsapp/welcome";
-
-// WIK-74: "limpieza" deprecado, unificado en "mantenimiento".
-// WIK-310: "guest" — usuario de sólo-bot, sin acceso al dashboard.
-const ROLES = ["admin", "gestor", "mantenimiento", "guest"] as const;
+import { ALL_ROLES } from "@/lib/roles";
 
 // WIK-118: teléfono obligatorio, email opcional. Si el user solo
 // tiene phone, sintetizamos un email fake `<phone>@phone.tero.local`
@@ -43,7 +40,7 @@ const createSchema = z.object({
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
   full_name: z.string().min(1, "Falta el nombre.").max(100),
-  role: z.enum(ROLES),
+  role: z.enum(ALL_ROLES),
   // Teléfono ahora obligatorio.
   whatsapp: z.string().min(1, "El teléfono es obligatorio."),
   // WIK-155: idioma preferido. Default `en` a nivel DB; opcional acá.
@@ -117,6 +114,12 @@ export async function createUser(formData: FormData) {
     return { error: "La contraseña debe tener al menos 8 caracteres." };
   }
 
+  const grants = z.array(z.string().uuid()).min(1).safeParse(formData.getAll("property_ids"));
+  if (role === "agency") {
+    if (!grants.success) return { error: "Elegí al menos una propiedad de alquiler válida." };
+    if (password.length < 12) return { error: "Agency requiere una contraseña de al menos 12 caracteres." };
+  }
+
   // Si el admin dio email lo usamos. Sino sintetizamos uno desde phone
   // para que Supabase pueda crear el auth user.
   const email = parsed.data.email ?? synthesizeEmail(whatsapp);
@@ -130,6 +133,8 @@ export async function createUser(formData: FormData) {
     email,
     password,
     email_confirm: true,
+    // The signup trigger defaults to Manager. Block login until grants are committed.
+    ...(role === "agency" ? { ban_duration: "876000h" } : {}),
     user_metadata: { full_name, whatsapp },
   });
   if (error) return { error: error.message };
@@ -145,16 +150,31 @@ export async function createUser(formData: FormData) {
     await admin.auth.admin.deleteUser(created.user.id);
     return { error: "El chat_id de Telegram debe ser un número entero." };
   }
-  const { error: profileError } = await admin
-    .from("profiles")
-    .update({
-      role,
-      full_name,
-      whatsapp,
-      ...(parsed.data.language ? { language: parsed.data.language } : {}),
-      ...(typeof tgCreate === "number" ? { telegram_chat_id: tgCreate } : {}),
-    })
-    .eq("id", created.user.id);
+  const patch = {
+    role,
+    full_name,
+    whatsapp,
+    ...(parsed.data.language ? { language: parsed.data.language } : {}),
+    ...(typeof tgCreate === "number" ? { telegram_chat_id: tgCreate } : {}),
+  };
+  if (role === "agency" && grants.success) {
+    const id = created.user.id;
+    const { error: provisionError } = await admin.rpc("update_user_profile_admin", {
+      p_id: id, p_patch: patch, p_properties: grants.data,
+    });
+    if (provisionError) {
+      await admin.auth.admin.deleteUser(id);
+      return { error: "No se pudo asignar Agency. Revisá las propiedades de alquiler y el teléfono." };
+    }
+    const { error: activationError } = await admin.auth.admin.updateUserById(id, { ban_duration: "none" });
+    if (activationError) {
+      await admin.auth.admin.deleteUser(id);
+      return { error: "No se pudo activar la cuenta de Agency." };
+    }
+    revalidatePath("/admin/users");
+    return { ok: true };
+  }
+  const { error: profileError } = await admin.from("profiles").update(patch).eq("id", created.user.id);
   if (profileError) {
     // Roll back the auth user so we don't leave orphans with the default role.
     await admin.auth.admin.deleteUser(created.user.id);
@@ -204,7 +224,7 @@ const updateProfileSchema = z.object({
     ),
   // WIK-248: el rol se edita dentro del modal (antes era un dropdown
   // aparte en el row). Opcional — si no viene, no se toca.
-  role: z.enum([...ROLES, "agency"]).optional(),
+  role: z.enum(ALL_ROLES).optional(),
 });
 
 export async function updateProfile(input: {

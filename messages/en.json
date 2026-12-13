@@ -631,6 +631,8 @@
       "password": "Initial password",
       "role": "Role",
       "properties": "Assigned properties",
+      "agencyHint": "Select at least one rental. Agency can only view availability and rates for selected properties.",
+      "agencyPassword": " (at least 12 characters)",
       "propertiesHint": "The properties this user can see and manage.",
       "propertiesAdmin": "Admin has global access to ALL properties.",
       "roleSelfHint": "You can't change your own role.",
