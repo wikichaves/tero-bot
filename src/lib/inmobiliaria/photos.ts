@@ -27,3 +27,18 @@ export const isBosqueHouse = (name: string) => /^Casa Bosque [1-4]$/.test(name.t
 export function optionKey(option: { houses: { id: string }[] }) {
   return option.houses.map(h => h.id).sort().join('.');
 }
+
+const galleries = new Map([
+  ['5386f1fc-7440-45b0-a418-74086fb5f2f9', { folder: 'merced', captions: ['lounge', 'kitchen', 'mainBedroom', 'twinBedroom', 'patio', 'pool'] as const }],
+  ['9a5b6978-bd41-4058-96fd-dfd954230eff', { folder: 'julio', captions: ['lounge', 'kitchen', 'mainBedroom', 'kidsRoom', 'terrace', 'grill'] as const }],
+]);
+
+export const hasPrivateGallery = (id: string) => galleries.has(id);
+
+export function gallerySlides(id: string, name: string) {
+  const gallery = galleries.get(id);
+  if (gallery) return gallery.captions.map(caption => ({
+    src: `/rentals/${gallery.folder}/${caption}.webp`, caption,
+  }));
+  return isBosqueHouse(name) || bosqueCover(id) ? [...interiors(id), ...surroundings] : [];
+}

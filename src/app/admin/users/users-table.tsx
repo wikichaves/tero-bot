@@ -71,7 +71,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="font-medium">{p.full_name ?? "—"}</span>
                     <span className="break-all text-xs text-muted-foreground">
-                      {p.email}
+                      {p.email || "—"}
                     </span>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Badge variant="secondary">{ROLE_LABEL[p.role]}</Badge>
@@ -146,7 +146,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                     <TableCell className="font-medium md:whitespace-normal [overflow-wrap:anywhere]">{p.full_name ?? "—"}</TableCell>
                     <TableCell><Badge variant="secondary">{ROLE_LABEL[p.role]}</Badge></TableCell>
                     <TableCell className="text-xs tabular-nums">{p.whatsapp ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground md:whitespace-normal [overflow-wrap:anywhere]">{p.email}</TableCell>
+                    <TableCell className="text-muted-foreground md:whitespace-normal [overflow-wrap:anywhere]">{p.email || "—"}</TableCell>
                     <TableCell className="text-xs md:whitespace-normal">
                       {p.role === "admin" ? <span className="text-muted-foreground">{t("scope.all")}</span> : scopedNames.length === 0 ? <span className="text-status-warning">{t("scope.unassigned")}</span> : (
                         <ul className="flex flex-wrap gap-1.5">{scopedNames.map(name => <li key={name} className="rounded-md bg-muted px-2 py-1">{name}</li>)}</ul>

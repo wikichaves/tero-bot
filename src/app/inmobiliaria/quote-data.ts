@@ -1,3 +1,4 @@
+import { hasPrivateGallery } from '@/lib/inmobiliaria/photos';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -67,7 +68,7 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
           ? createHash('sha256').update(property.airbnb_ical_url).digest('hex') : null;
         // Explicit public DTO: never serialize private iCal URLs or sync hashes.
         priced.push({
-          airbnbListingId: bosque && property?.airbnb_listing_id && /^\d+$/.test(property.airbnb_listing_id)
+          airbnbListingId: (bosque || (!l.demo_only && hasPrivateGallery(l.property_id))) && property?.airbnb_listing_id && /^\d+$/.test(property.airbnb_listing_id)
             ? property.airbnb_listing_id : undefined,
           id: l.id, property_id: l.property_id, display_name: l.display_name,
           max_guests: l.max_guests, floors: l.floors, demo_only: l.demo_only,

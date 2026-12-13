@@ -23,7 +23,10 @@ export default async function UsersPage() {
     supabase.from("profile_properties").select("profile_id, property_id"),
   ]);
   const { data, error } = profilesRes;
-  const profiles = (data ?? []) as Profile[];
+  const profiles = ((data ?? []) as Profile[]).map(profile => ({
+    ...profile,
+    email: profile.email?.toLowerCase().endsWith("@phone.tero.local") ? "" : profile.email ?? "",
+  }));
   const allProperties = (propsRes.data ?? []) as Pick<Property, "id" | "name" | "is_rental">[];
   // Build a map: profile_id → property_ids[].
   const scopedByProfile = new Map<string, string[]>();
