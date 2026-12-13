@@ -15,7 +15,7 @@ import type { SearchCalendar } from '@/lib/inmobiliaria/calendar';
 
 export const dynamic = 'force-dynamic';
 
-type ListingPreview = { id: string; name: string; max_guests: number | null; floors: 1 | 2 | null };
+type ListingPreview = { airbnb_listing_id: string | null; id: string; name: string; max_guests: number | null; floors: 1 | 2 | null };
 
 export default async function InmobiliariaPage({
   searchParams,
@@ -38,7 +38,7 @@ export default async function InmobiliariaPage({
   if (!checkIn && !checkOut) {
     try {
       let query = createAdminClient().from('properties')
-        .select('id,name,max_guests,floors').eq('is_rental', true).order('sort_order');
+        .select('id,name,max_guests,floors,airbnb_listing_id').eq('is_rental', true).order('sort_order');
       if (viewer.ids !== null) query = query.in('id', viewer.ids);
       if (country !== 'ALL') query = query.eq('country', country);
       const { data, error: listingError } = await query;
@@ -74,7 +74,10 @@ export default async function InmobiliariaPage({
             <PropertyGallery propertyId={house.id} name={house.name} eager={index === 0} />
             <h3 className="mt-3 text-lg font-semibold">{house.name}</h3>
             {house.max_guests != null && <p className="mt-1 text-sm text-muted-foreground">{t('capacity', { guests: house.max_guests })}</p>}
-            <p className="mt-1 text-sm text-muted-foreground">{t(house.name === 'Casa Merced' ? 'oneFloorPool' : house.name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{/^Casa Bosque [1-4]$/.test(house.name) ? t(`bosque.${house.name.slice(-1)}`) : t(house.name === 'Casa Merced' ? 'oneFloorPool' : house.name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors')}</p>
+            {house.airbnb_listing_id && /^\d+$/.test(house.airbnb_listing_id) && /^Casa Bosque [1-4]$/.test(house.name) &&
+              <a className="inline-block py-1 text-sm underline underline-offset-4" target="_blank" rel="noopener noreferrer"
+                href={`https://www.airbnb.com/rooms/${house.airbnb_listing_id}`}>Airbnb ↗</a>}
           </article>)}
         </div>
       </section>}

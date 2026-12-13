@@ -1759,7 +1759,7 @@
       "doubleCopy": "Dos dormitorios con baño en suite en planta baja. Arriba, el living y la cocina comparten un espacio integrado.",
       "singleHomes": "Casas 2 y 3",
       "singleTitle": "Todo en una planta.",
-      "singleCopy": "Un dormitorio en cada extremo, cada uno con baño en suite. En el centro, cocina con barra y living integrados.",
+      "singleCopy": "Un dormitorio en cada extremo, cada uno con baño en suite. En el centro hay un toilette y una cocina con barra integrada al living.",
       "groundLabel": "Planta baja",
       "upperLabel": "Planta alta",
       "singleLabel": "Planta única",
@@ -1769,10 +1769,16 @@
       "bedroom": "Dormitorio",
       "living": "Living",
       "kitchen": "Cocina",
-      "balcony": "Balcón",
+      "balcony": "Terraza",
       "toilet": "Toilette"
     },
     "oneFloor": "Una planta, ideal con chicos pequeños",
+    "bosque": {
+      "1": "Dos dormitorios en suite en planta baja. Arriba, el living y la cocina se abren a una terraza entre pinos.",
+      "2": "En una sola planta, con el living y la cocina abiertos al deck. Un dormitorio en suite a cada extremo y un toilette.",
+      "3": "Un deck entre árboles conecta el jardín con el living. Todo en una planta, con dos dormitorios en suite y un toilette.",
+      "4": "Dos dormitorios en suite en planta baja. Desde la terraza del living, arriba, se alcanza a ver el mar entre los árboles."
+    },
     "oneFloorPool": "Una planta y piscina",
     "twoFloorsTerrace": "Dos plantas con terraza",
     "twoFloors": "Dos plantas, mejores vistas",

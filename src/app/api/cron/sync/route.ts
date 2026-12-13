@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncAirbnb, type SyncResult } from "@/lib/airbnb/sync";
 import { runSyncRooms, type SyncRoomsResult } from "@/lib/tuya/sync-rooms";
+import { logCronSnapshot } from "@/lib/util/cron-log";
 import { withCronAlerts } from "@/lib/util/cron-alert";
 import { isTransientError, withRetry } from "@/lib/util/concurrent";
 
@@ -32,6 +33,7 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
     );
   }
 
+  const bosqueOnly = new URL(request.url).searchParams.get("scope") === "bosque";
   const startedAt = Date.now();
   const ranAt = new Date().toISOString();
   const failures: SyncFailure[] = [];
@@ -44,11 +46,14 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
   try {
     const properties = await withRetry(
       async () => {
-        const { data, error } = await admin
+        const query = admin
           .from("properties")
           .select("id, name, airbnb_ical_url")
           .not("airbnb_ical_url", "is", null)
           .abortSignal(AbortSignal.timeout(8000));
+        if (bosqueOnly) query.in("name", ["Casa Bosque 1", "Casa Bosque 2", "Casa Bosque 3", "Casa Bosque 4"]).eq("is_rental", true);
+        const { data, error } = await query;
+        if (bosqueOnly && !error && data?.length !== 4) throw new Error("Missing Casa Bosque calendar");
         if (error) throw new Error(error.message);
         return data;
       },
@@ -68,7 +73,7 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
     for (const p of properties ?? []) {
       if (!p.airbnb_ical_url) continue;
       try {
-        airbnbResults[p.name] = await syncAirbnb(p.id, p.airbnb_ical_url);
+        airbnbResults[p.name] = await syncAirbnb(p.id, p.airbnb_ical_url, bosqueOnly);
       } catch (e) {
         const reason = (e as Error).message;
         airbnbResults[p.name] = { error: reason };
@@ -83,6 +88,12 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
       reason,
       ...(isTransientError(e) ? { transient: true as const } : {}),
     });
+  }
+
+  if (bosqueOnly) {
+    const results = Object.values(airbnbResults).map(result => ({ ok: typeof result === "object" && !("error" in result) }));
+    logCronSnapshot("cron.snapshot.bosque", ranAt, results, Date.now() - startedAt);
+    return NextResponse.json({ synced: results.filter(r => r.ok).length }, { status: failures.length ? 503 : 200 });
   }
 
   // 2. Tuya rooms sync (name + sort_order). Best-effort — un fallo acá

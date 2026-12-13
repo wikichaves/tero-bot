@@ -4,7 +4,7 @@ import { accommodationGroups } from './groups';
 export type DateWindow = { start: string; end: string };
 export type SearchCalendar = {
   houses: {
-    id: string; maxGuests: number; petAllowed: boolean;
+    id: string; minNights?: number; maxGuests: number; petAllowed: boolean;
     currency: string; demo: boolean; windows: DateWindow[];
   }[];
 };
@@ -46,6 +46,12 @@ export function searchDateAvailable(calendar: SearchCalendar, day: string, filte
   const from = kind === 'arrival' ? day : filters.checkIn || adjacentDay(day, -1);
   const until = kind === 'arrival' ? adjacentDay(day, 1) : day;
   if (!validDate(from) || from >= until) return false;
-  const houses = calendar.houses.filter(h => h.windows.some(w => w.start <= from && w.end >= until));
+  const houses = calendar.houses.filter(h => {
+    const minimum = h.minNights ?? 1;
+    const start = kind === 'departure' && !filters.checkIn ? adjacentDay(day, -minimum) : from;
+    const end = kind === 'arrival' ? adjacentDay(day, minimum) : until;
+    if (end < adjacentDay(start, minimum)) return false;
+    return h.windows.some(w => w.start <= start && w.end >= end);
+  });
   return accommodationGroups(houses, filters.guests, filters.pet).length > 0;
 }

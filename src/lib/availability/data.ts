@@ -46,15 +46,33 @@ export async function loadAvailability(month: string) {
     db.from("availability_sync").select("property_id,last_success_at,failed,source_hash").in("property_id",ids),
   ]);
   if ([manual, blocks, imported, rates, sync].some(r => r.error || (r.data?.length ?? 0) >= 1000)) throw new Error("Availability unavailable");
+  // Use the same rate seasons as the quote and PDF for Casa Bosque.
+  const bosque = (properties ?? []).filter(p => /^Casa Bosque [1-4]$/.test(p.name)).map(p => p.id);
+  const policies = new Map<string, { weeklyDiscountPct: number; fortnightDiscountPct: number }>();
+  const calendarRates = (rates.data ?? []).filter(r => !bosque.includes(r.property_id));
+  if (bosque.length) {
+    const listings = await db.from("rental_listings")
+      .select("property_id,weekly_discount_pct,fortnight_discount_pct,rental_rate_seasons(id,start_date,end_date,nightly_rate,currency)")
+      .in("property_id", bosque).eq("active", true).eq("demo_only", false);
+    if (listings.error) throw new Error("Rates unavailable");
+    for (const listing of listings.data ?? []) {
+      policies.set(listing.property_id, { weeklyDiscountPct: Number(listing.weekly_discount_pct), fortnightDiscountPct: Number(listing.fortnight_discount_pct) });
+      for (const rate of listing.rental_rate_seasons) {
+        if (rate.start_date < until && rate.end_date > days[0]) {
+          calendarRates.push({ ...rate, property_id: listing.property_id, amount: rate.nightly_rate });
+        }
+      }
+    }
+  }
   const busy: Busy[] = [
     ...(manual.data ?? []).map(r => ({ id:r.id, property_id:r.property_id, start_date:r.check_in, end_date:r.check_out, kind:"reservation" as const })),
     ...(blocks.data ?? []).map(r => ({ ...r, kind:"block" as const })),
     ...(imported.data ?? []).map(r => ({ id:r.uid, property_id:r.property_id, start_date:r.start_date,end_date:r.end_date,kind:r.kind as Busy["kind"] })),
   ];
-  return { viewer, days, busy, rates: rates.data ?? [], properties: (properties ?? []).map(p => {
+  return { viewer, days, busy, rates: calendarRates, properties: (properties ?? []).map(p => {
     const state = sync.data?.find(s => s.property_id===p.id);
     const fresh = !!state?.last_success_at && Date.now()-Date.parse(state.last_success_at)<6*3600000;
     const hashMatches = p.airbnb_ical_url && state?.source_hash === createHash("sha256").update(p.airbnb_ical_url).digest("hex");
-    return { id:p.id as string, name:p.name as string, country:p.country as string, bedrooms:p.bedrooms as number | null, max_guests:p.max_guests as number | null, pets_allowed:p.pets_allowed as boolean | null, floors:p.floors as 1 | 2 | null, lastSync:state?.last_success_at as string | null, known: !p.booking_ical_url && !!p.airbnb_ical_url && !!fresh && !!hashMatches && !state?.failed };
+    return { policy: policies.get(p.id), id:p.id as string, name:p.name as string, country:p.country as string, bedrooms:p.bedrooms as number | null, max_guests:p.max_guests as number | null, pets_allowed:p.pets_allowed as boolean | null, floors:p.floors as 1 | 2 | null, lastSync:state?.last_success_at as string | null, known: !p.booking_ical_url && !!p.airbnb_ical_url && !!fresh && !!hashMatches && !state?.failed };
   }) };
 }
