@@ -1,3 +1,4 @@
+import { applyRoomPropertyMapping, listHomePlaces } from "./room-property-mapping";
 import { tuyaFetch } from "@/lib/tuya/client";
 import { listDevicesGroupedByHome } from "@/lib/tuya/devices";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -119,7 +120,7 @@ export async function runSyncRooms(): Promise<SyncRoomsResult> {
 
   const { data: allPDs } = await admin
     .from("property_devices")
-    .select("id, tuya_device_id, room_id");
+    .select("id, tuya_device_id, room_id, assignment_manual");
   const pdByTuyaId = new Map(
     (allPDs ?? []).map((pd) => [pd.tuya_device_id, pd]),
   );
@@ -129,6 +130,15 @@ export async function runSyncRooms(): Promise<SyncRoomsResult> {
 
   for (const { home } of grouped.homes) {
     const homeIdStr = String(home.home_id);
+
+    const {data: roomMappings, error: mappingError} = await admin.from("tuya_room_property_mappings").select("tuya_room_id,property_id").eq("tuya_home_id",homeIdStr);
+    if (mappingError) throw mappingError;
+    if (roomMappings?.length) {
+      const places = await listHomePlaces(homeIdStr);
+      await applyRoomPropertyMapping(homeIdStr,places.map(place=>({room_id:place.id,property_id:roomMappings.find(m=>m.tuya_room_id===place.id)?.property_id ?? null})));
+      skipped.push({home:home.name,reason:"Room-level property mapping applied; whole-home assignment disabled"});
+      continue;
+    }
 
     // 1. Resolver property (override manual ➔ fuzzy name match).
     let property: { id: string; name: string } | null = null;
@@ -336,6 +346,7 @@ export async function runSyncRooms(): Promise<SyncRoomsResult> {
           devicesNotInDb++;
           continue;
         }
+        if (pd.assignment_manual) continue;
         if (pd.room_id === roomRow.id) {
           devicesAlreadyAssigned++;
           continue;

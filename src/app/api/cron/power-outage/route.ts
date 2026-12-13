@@ -1,11 +1,14 @@
+import { monitorBreakers } from "@/lib/energy/breaker-monitor";
 import { NextResponse } from "next/server";
 import { evaluatePowerOutages } from "@/lib/sensors/power-outage";
 import { withCronAlerts } from "@/lib/util/cron-alert";
 
+export const maxDuration = 60;
+
 /**
  * WIK-280 — cron de detección de corte de luz. Cada ~10 min revisa el estado
- * online de los breakers (dlq) de cada propiedad con una regla `power_outage`
- * habilitada, y dispara / resuelve alarmas con debounce. Configurado en
+ * de los logs de falla de cada propiedad con una regla `power_outage`
+ * habilitada y observa desconexión/relé/fallas sin inferir su causa. Configurado en
  * `vercel.json`. Vercel manda el `CRON_SECRET` como Bearer token.
  *
  * Emite un structured log filtrable por `event=cron.power_outage`
@@ -21,15 +24,17 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
   const start = Date.now();
   try {
     const result = await evaluatePowerOutages();
+    const breakers = await monitorBreakers();
     console.log(
       JSON.stringify({
         event: "cron.power_outage",
         ranAt: new Date().toISOString(),
         totalMs: Date.now() - start,
         ...result,
+        breakers,
       }),
     );
-    return NextResponse.json(result);
+    return NextResponse.json({...result,breakers});
   } catch (e) {
     const msg = (e as Error).message;
     console.log(

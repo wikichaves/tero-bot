@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { buildElectricityReport } from "@/lib/energy/electricity-report";
 import { buildRoomsReport } from "@/lib/sensors/reports";
 import { escapeHtml } from "@/lib/telegram";
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
@@ -22,6 +23,7 @@ import type { OpsProfile } from "./auth";
 export type OpsCommand =
   | { type: "help" }
   | { type: "estado" }
+  | { type: "electricidad"; query: string }
   | { type: "incidente"; text: string }
   | { type: "tareas" }
   | null;
@@ -34,6 +36,8 @@ export function parseOpsCommand(text: string | null | undefined): OpsCommand {
   if (/^\/?(help|comandos|menu|start|ayuda)\b/i.test(cleaned)) {
     return { type: "help" };
   }
+  const electricity = cleaned.match(/^\/?electricidad(?:\s+(.*))?$/i);
+  if (electricity) return { type: "electricidad", query: (electricity[1] ?? "").trim() };
   if (/^\/?(estado|status|casas|rooms)\b/i.test(cleaned)) {
     return { type: "estado" };
   }
@@ -55,6 +59,7 @@ export function opsHelpText(locale: Locale): string {
   if (locale === "en") {
     return (
       "<b>Tero Ops</b> — house operations\n\n" +
+      "/electricidad [house] — measured consumption over the last 24 hours\n" +
       "/estado — current temp/humidity/power of the houses\n" +
       "/disponibilidad [house] — availability of your assigned houses\n" +
       "/camaras [name] — latest camera photos (all, or one by name)\n" +
@@ -67,6 +72,7 @@ export function opsHelpText(locale: Locale): string {
   }
   return (
     "<b>Tero Ops</b> — operación de las casas\n\n" +
+    "/electricidad [casa] — consumo medido en las últimas 24 horas\n" +
     "/estado — temp/humedad/luz actual de las casas\n" +
     "/disponibilidad [casa] — disponibilidad de tus casas asignadas\n" +
     "/camaras [nombre] — últimas fotos de las cámaras (todas, o una por nombre)\n" +
@@ -263,6 +269,10 @@ export async function runOpsCommand(
   switch (cmd.type) {
     case "help":
       return opsHelpText(locale);
+    case "electricidad":
+      if (p.role !== "admin" && p.role !== "gestor") return locale === "en" ? "Unauthorized." : "Sin autorización.";
+      try { return await buildElectricityReport(cmd.query, locale); }
+      catch { return locale === "en" ? "Couldn't read electricity data. Try again later." : "No pude leer el consumo. Probá de nuevo en un rato."; }
     case "estado":
       return await runEstado(p, locale);
     case "incidente":

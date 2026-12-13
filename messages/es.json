@@ -1836,5 +1836,15 @@
       "page": "Página {page} de {total}",
       "allOptions": "Compará las alternativas; el total corresponde a una opción, no a la suma de todas."
     }
+  },
+  "tuyaRoomMapping": {
+    "title": "Lugares de Smart Life → casas",
+    "description": "Guardá el hogar completo para reemplazar el vínculo del hogar. Los dispositivos heredan su lugar; se respetan asignaciones manuales. Para Recepción, creá primero una propiedad no alquilable. Un dispositivo ya asignado no puede quedar sin destino. Reasignarlo también mueve su consumo histórico.",
+    "unavailable": "Mapeo no disponible: verificá Tuya y aplicá el esquema de mapeo por lugar antes de usarlo.",
+    "unmapped": "Sin mapear",
+    "save": "Guardar lugares",
+    "saving": "Guardando…",
+    "saved": "Mapeo guardado",
+    "failed": "No se pudo guardar"
   }
 }

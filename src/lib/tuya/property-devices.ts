@@ -64,7 +64,7 @@ export function suggestDeviceKind(device: TuyaDevice): DeviceKind {
   )
     return "thermostat";
   // Circuit breakers que reportan energía (dlq, algunos pc) → breaker
-  if (cat === "dlq" || /t[eé]rmica/.test(name)) return "breaker";
+  if (cat === "dlq" || cat.includes("breaker") || /t[eé]rmica|breaker/.test(name)) return "breaker";
   if (
     cat.includes("socket") ||
     cat.includes("switch") ||
