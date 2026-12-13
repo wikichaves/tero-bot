@@ -49,7 +49,7 @@ export function EditUserDialog({
   // visibilidad del bloque de propiedades (solo aplica a no-admin).
   const [role, setRole] = useState<UserRole>(profile.role);
   const isAdmin = role === "admin";
-  const contactEmail = profile.email.endsWith("@phone.tero.local") ? "" : profile.email;
+  const contactEmail = profile.email;
 
   function toggleProp(id: string) {
     setSelectedProps((prev) => {
