@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { propertyThumbnailUrl } from '@/lib/properties/thumbnails';
-import { surroundings } from './photos';
+import { bosqueCover, surroundings } from './photos';
 import type { TenantProposal } from './proposal';
 
 export type ProposalAssets = { covers: Map<string, Uint8Array>; surroundings: Uint8Array[] };
@@ -37,6 +37,11 @@ export async function loadProposalAssets(proposal: TenantProposal): Promise<Prop
   // Bound concurrency so multiple large photos do not inflate function memory.
   for (let i = 0; i < houses.length; i += 2) {
     await Promise.all(houses.slice(i, i + 2).map(async house => {
+      const cover = bosqueCover(house.propertyId);
+      if (cover) {
+        covers.set(house.propertyId, await jpeg(await readFile(path.join(process.cwd(), 'public', cover))));
+        return;
+      }
       const url = propertyThumbnailUrl(house.propertyId);
       if (!url) throw new Error('Photos not configured');
       covers.set(house.propertyId, await jpeg(await boundedImage(url)));

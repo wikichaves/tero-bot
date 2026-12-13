@@ -1,12 +1,26 @@
 // Shared gallery manifest. PDF exports embed these files, never source URLs.
-export const surroundings = [
-  { src: '/casa-bosque/gallery/native-trees.webp', caption: 'nativeTrees' },
-  { src: '/casa-bosque/gallery/garden-flowers.webp', caption: 'flowers' },
-  { src: '/casa-bosque/gallery/playground.webp', caption: 'playground' },
-  { src: '/casa-bosque/gallery/sea-view.webp', caption: 'seaView' },
-  { src: '/casa-bosque/gallery/garden-path.webp', caption: 'path' },
-  { src: '/casa-bosque/gallery/swings.webp', caption: 'swings' },
-] as const;
+const houseNumbers = new Map([
+  ['f0b44a3d-f305-4245-b3fb-d0f51a27d626', 1],
+  ['34fce1d1-77d9-4d56-855c-5974ae850e6d', 2],
+  ['6ce9b39c-e971-43f0-890c-73c64968b074', 3],
+  ['3be4b8e8-eefb-4832-9aa1-9e0f769dd947', 4],
+]);
+
+export function bosqueCover(propertyId: string) {
+  const number = houseNumbers.get(propertyId);
+  return number ? `/casa-bosque/gallery/house-${number}-cover.webp` : null;
+}
+
+export function interiors(propertyId: string) {
+  const number = houseNumbers.get(propertyId);
+  if (!number) return [];
+  return (['living', 'mainBedroom', 'twinBedroom', 'bathroom'] as const).map(caption => ({
+    src: `/casa-bosque/gallery/house-${number}-${caption}.webp`, caption,
+  }));
+}
+
+export const surroundings = (['nativeTrees', 'grounds', 'courtyard', 'path', 'playground', 'seaView'] as const)
+  .map(caption => ({ src: `/casa-bosque/gallery/shared-${caption}.webp`, caption }));
 
 export const isBosqueHouse = (name: string) => /^Casa Bosque [1-4]$/.test(name.trim());
 
