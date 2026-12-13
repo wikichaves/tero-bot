@@ -30,6 +30,7 @@ export const ALL_ROLES: readonly UserRole[] = [
   "admin",
   "gestor",
   "mantenimiento",
+  "agency",
   "guest",
 ] as const;
 

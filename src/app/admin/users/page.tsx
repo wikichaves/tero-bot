@@ -19,12 +19,12 @@ export default async function UsersPage() {
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false }),
-    supabase.from("properties").select("id, name").order("sort_order"),
+    supabase.from("properties").select("id, name, is_rental").order("sort_order"),
     supabase.from("profile_properties").select("profile_id, property_id"),
   ]);
   const { data, error } = profilesRes;
   const profiles = (data ?? []) as Profile[];
-  const allProperties = (propsRes.data ?? []) as Pick<Property, "id" | "name">[];
+  const allProperties = (propsRes.data ?? []) as Pick<Property, "id" | "name" | "is_rental">[];
   // Build a map: profile_id → property_ids[].
   const scopedByProfile = new Map<string, string[]>();
   for (const row of (scopesRes.data ?? []) as Array<{

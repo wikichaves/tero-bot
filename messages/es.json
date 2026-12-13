@@ -631,6 +631,8 @@
       "password": "Contraseña inicial",
       "role": "Rol",
       "properties": "Propiedades asignadas",
+      "agencyHint": "Elegí al menos un alquiler. Agency solo puede consultar disponibilidad y tarifas de las propiedades seleccionadas.",
+      "agencyPassword": " (mínimo 12 caracteres)",
       "propertiesHint": "Las propiedades que este usuario puede ver y manejar.",
       "propertiesAdmin": "Admin tiene acceso global a TODAS las propiedades.",
       "roleSelfHint": "No podés cambiar tu propio rol.",

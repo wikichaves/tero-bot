@@ -23,7 +23,7 @@ import type { Property } from "@/lib/types";
 export function NewUserDialog({
   allProperties,
 }: {
-  allProperties: Pick<Property, "id" | "name">[];
+  allProperties: Pick<Property, "id" | "name" | "is_rental">[];
 }) {
   const t = useTranslations("usersPage");
   const tLang = useTranslations("lang");
@@ -105,12 +105,12 @@ export function NewUserDialog({
                 ocultamos el campo y el server sintetiza uno aleatorio. */}
             {role !== "guest" && (
               <div className="grid gap-2">
-                <Label htmlFor="password">{t("fields.password")}</Label>
+                <Label htmlFor="password">{t("fields.password")}{role === "agency" && t("fields.agencyPassword")}</Label>
                 <Input
                   id="password"
                   name="password"
                   type="text"
-                  minLength={8}
+                  minLength={role === "agency" ? 12 : 8}
                   required
                 />
               </div>
@@ -122,7 +122,10 @@ export function NewUserDialog({
                 name="role"
                 required
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === "agency" || role === "agency") setSelectedProps(new Set());
+                  setRole(e.target.value);
+                }}
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
               >
                 {/* WIK-241/245: los labels salen de ROLE_LABEL
@@ -148,7 +151,7 @@ export function NewUserDialog({
               <div className="grid gap-2">
                 <Label>{t("fields.properties")}</Label>
                 <div className="grid gap-1.5">
-                  {allProperties.map((p) => (
+                  {allProperties.filter(p => role !== "agency" || p.is_rental).map((p) => (
                     <label
                       key={p.id}
                       className="flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm hover:bg-muted/50"
@@ -164,7 +167,7 @@ export function NewUserDialog({
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t("fields.propertiesHint")}
+                  {role === "agency" ? t("fields.agencyHint") : t("fields.propertiesHint")}
                 </p>
               </div>
             )}
@@ -199,7 +202,7 @@ export function NewUserDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || (role === "agency" && !selectedProps.size)}>
               {pending ? t("create.submitting") : t("create.submit")}
             </Button>
           </DialogFooter>
