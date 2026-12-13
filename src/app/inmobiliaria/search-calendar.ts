@@ -8,7 +8,7 @@ import { availableWindows, type DateWindow, type SearchCalendar } from '@/lib/in
 export async function loadSearchCalendar(ids: string[] | null, country: string): Promise<SearchCalendar> {
   const db = createAdminClient();
   let query = db.from('rental_listings').select(
-    'property_id,max_guests,demo_only,pet_nightly_fee_usd,rental_rate_seasons(start_date,end_date,nightly_rate,currency),properties!inner(pets_allowed,country)',
+    'display_name,property_id,max_guests,demo_only,pet_nightly_fee_usd,rental_rate_seasons(start_date,end_date,nightly_rate,currency),properties!inner(pets_allowed,country)',
   ).eq('active', true);
   if (ids !== null) query = query.in('property_id', ids);
   if (country !== 'ALL') query = query.eq('properties.country', country);
@@ -29,7 +29,7 @@ export async function loadSearchCalendar(ids: string[] | null, country: string):
     const property = Array.isArray(listing.properties) ? listing.properties[0] : listing.properties;
     const fee = listing.pet_nightly_fee_usd;
     houses.push({
-      id: listing.property_id, maxGuests: listing.max_guests,
+      id: listing.property_id, minNights: !listing.demo_only && /^Casa Bosque [1-4]$/.test(listing.display_name) ? 3 : 1, maxGuests: listing.max_guests,
       petAllowed: property?.pets_allowed === true && seasons[0].currency === 'USD' && fee != null && Number.isFinite(Number(fee)) && Number(fee) >= 0,
       currency: seasons[0].currency, demo: listing.demo_only,
       windows: rates.map(({ start, end }) => ({ start, end })),

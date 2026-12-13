@@ -63,3 +63,11 @@ test('the datepicker allows sixteen guests when the four houses cover the stay',
   calendar.houses[3].windows = [];
   assert.equal(searchDateAvailable(calendar, '2027-01-23', stay, 'departure'), false);
 });
+
+test('minimum stays apply at both ends of a free window', () => {
+  const calendar = { houses: [{ ...house, minNights: 3, windows: rates.slice(0, 1) }] };
+  assert.equal(searchDateAvailable(calendar, '2027-01-03', filters, 'arrival'), false);
+  assert.equal(searchDateAvailable(calendar, '2027-01-02', filters, 'arrival'), true);
+  assert.equal(searchDateAvailable(calendar, '2027-01-04', { ...filters, checkIn: '2027-01-02' }, 'departure'), false);
+  assert.equal(searchDateAvailable(calendar, '2027-01-05', { ...filters, checkIn: '2027-01-02' }, 'departure'), true);
+});

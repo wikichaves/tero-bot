@@ -1759,7 +1759,7 @@
       "doubleCopy": "Two bedrooms with en suite bathrooms on the ground floor. Upstairs, the living room and kitchen share an integrated space.",
       "singleHomes": "Houses 2 and 3",
       "singleTitle": "Everything on one floor.",
-      "singleCopy": "A bedroom at each end, each with an en suite bathroom. In the center, a kitchen with breakfast bar and an integrated living room.",
+      "singleCopy": "A bedroom at each end, each with an en suite bathroom. The center includes a guest toilet and an open kitchen with a breakfast bar facing the living room.",
       "groundLabel": "Ground floor",
       "upperLabel": "Upper floor",
       "singleLabel": "Single floor",
@@ -1769,10 +1769,16 @@
       "bedroom": "Bedroom",
       "living": "Living room",
       "kitchen": "Kitchen",
-      "balcony": "Balcony",
+      "balcony": "Terrace",
       "toilet": "Toilet"
     },
     "oneFloor": "One floor, ideal with young children",
+    "bosque": {
+      "1": "Two en-suite bedrooms downstairs. Upstairs, the living room and kitchen open onto a terrace among the pines.",
+      "2": "A single level with an open kitchen and living room leading to the deck. An en-suite bedroom at each end and a guest toilet.",
+      "3": "A deck among the trees connects the garden to the living room. Two en-suite bedrooms and a guest toilet, all on one level.",
+      "4": "Two en-suite bedrooms downstairs. Upstairs, the living room opens onto a terrace with a glimpse of the sea through the trees."
+    },
     "oneFloorPool": "One floor and a pool",
     "twoFloorsTerrace": "Two floors with a terrace",
     "twoFloors": "Two floors, better views",

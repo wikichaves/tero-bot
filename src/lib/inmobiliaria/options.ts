@@ -5,6 +5,7 @@ export type QuotedListing = {
   id: string;
   property_id: string;
   display_name: string;
+  airbnbListingId?: string;
   max_guests: number;
   floors: 1 | 2 | null;
   demo_only: boolean;

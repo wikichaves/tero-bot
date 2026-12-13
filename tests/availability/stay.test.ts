@@ -35,3 +35,13 @@ test("month loading includes occupied months only, including year and leap bound
   assert.equal(stayMonthCount("2028-02-28", "2028-03-01"), 1);
   assert.equal(stayMonthCount("2027-01-31", "2027-12-27"), 12);
 });
+
+test("Casa Bosque uses the quote engine, exclusive checkout and non-stacking discounts", () => {
+  const p = { ...property, policy: { weeklyDiscountPct: 10, fortnightDiscountPct: 20 } };
+  const prices = [{ ...rate, amount: 750, end_date: "2027-01-10" }, { ...rate, amount: 400, start_date: "2027-01-10" }];
+  const total = (end: string) => staySummary(p, days, [], prices, "2027-01-03", end).total;
+  assert.equal(total("2027-01-05"), null);
+  assert.equal(total("2027-01-06"), 2250);
+  assert.equal(total("2027-01-10"), 4725);
+  assert.equal(total("2027-01-17"), 6440);
+});

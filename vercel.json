@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/sync?scope=bosque",
+      "schedule": "20 * * * *"
+    },
+    {
       "path": "/api/cron/sync",
       "schedule": "0 9 * * *"
     },

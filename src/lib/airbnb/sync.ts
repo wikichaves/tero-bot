@@ -30,6 +30,7 @@ export type SyncResult = {
 async function syncAirbnbInternal(
   propertyId: string,
   icalUrl: string,
+  calendarOnly: boolean,
 ): Promise<SyncResult> {
   const result: SyncResult = {
     property_id: propertyId,
@@ -43,7 +44,7 @@ async function syncAirbnbInternal(
 
   let ics: string;
   try {
-    const res = await fetch(icalUrl, { cache: "no-store" });
+    const res = await fetch(icalUrl, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} ${res.statusText}`);
     }
@@ -110,6 +111,7 @@ async function syncAirbnbInternal(
   if (result.errors.length) throw new Error("Incomplete calendar sync");
   const { data: committed, error: snapshotError } = await admin.rpc("reconcile_airbnb_import", { p_property: propertyId, p_reservations: reservations, p_events: snapshot, p_source_hash: createHash("sha256").update(icalUrl).digest("hex") });
   if (snapshotError) throw new Error(`Availability reconciliation failed: ${snapshotError.message}`);
+  if (calendarOnly) return result;
   const today = new Date().toISOString().slice(0, 10);
   for (const row of (committed ?? []) as Array<{uid:string; id:string; check_out:string}>) {
     const item = reservations.find((r) => r.uid === row.uid);
@@ -126,8 +128,8 @@ async function syncAirbnbInternal(
   return result;
 }
 
-export async function syncAirbnb(propertyId: string, icalUrl: string): Promise<SyncResult> {
-  try { return await syncAirbnbInternal(propertyId, icalUrl); }
+export async function syncAirbnb(propertyId: string, icalUrl: string, calendarOnly = false): Promise<SyncResult> {
+  try { return await syncAirbnbInternal(propertyId, icalUrl, calendarOnly); }
   catch (error) {
     const { error: stateError } = await createAdminClient().from("availability_sync").upsert({ property_id: propertyId, failed: true }, { onConflict: "property_id" });
     if (stateError) console.error("availability.sync.state_failed");

@@ -1,13 +1,13 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { quote, type Season } from '@/lib/inmobiliaria/pricing';
+import { nights, quote, type Season } from '@/lib/inmobiliaria/pricing';
 import { rentalOptions, type QuotedListing, type RentalOption } from '@/lib/inmobiliaria/options';
 import { availabilityConfirmed, occupiedPropertyIds } from '@/lib/inmobiliaria/availability';
 import type { QuoteSearch } from '@/lib/inmobiliaria/search';
 
 type RateRow = { start_date: string; end_date: string; nightly_rate: number; currency: string };
-type Property = { country: string; bedrooms: number | null; pets_allowed: boolean | null; airbnb_ical_url: string | null; booking_ical_url: string | null };
+type Property = { airbnb_listing_id: string | null; country: string; bedrooms: number | null; pets_allowed: boolean | null; airbnb_ical_url: string | null; booking_ical_url: string | null };
 type Listing = {
   id: string; property_id: string; display_name: string; max_guests: number;
   floors: 1 | 2 | null; demo_only: boolean; orientation: string | null;
@@ -22,7 +22,7 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
   let warning = 0;
   const db = createAdminClient();
   let listingQuery = db.from('rental_listings').select(
-    'id,property_id,display_name,max_guests,floors,demo_only,orientation,weekly_discount_pct,fortnight_discount_pct,pet_nightly_fee_usd,rental_rate_seasons(start_date,end_date,nightly_rate,currency),properties!inner(pets_allowed,airbnb_ical_url,booking_ical_url,country,bedrooms)',
+    'id,property_id,display_name,max_guests,floors,demo_only,orientation,weekly_discount_pct,fortnight_discount_pct,pet_nightly_fee_usd,rental_rate_seasons(start_date,end_date,nightly_rate,currency),properties!inner(airbnb_listing_id,pets_allowed,airbnb_ical_url,booking_ical_url,country,bedrooms)',
   ).eq('active', true).order('display_name');
   if (allowedIds !== null) listingQuery = listingQuery.in('property_id', allowedIds);
   if (country !== 'ALL') listingQuery = listingQuery.eq('properties.country', country);
@@ -50,6 +50,8 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
     for (const l of rows) {
       if (busy.has(l.property_id)) continue;
       try {
+        const bosque = !l.demo_only && /^Casa Bosque [1-4]$/.test(l.display_name);
+        if (bosque && (nights(search) < 3 || nights(search) > 365)) continue;
         const seasons = l.rental_rate_seasons ?? [];
         if (seasons.length >= 1000 || new Set(seasons.map(s => s.currency)).size !== 1) {
           throw new Error('Incomplete or mixed-currency rates');
@@ -65,6 +67,8 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
           ? createHash('sha256').update(property.airbnb_ical_url).digest('hex') : null;
         // Explicit public DTO: never serialize private iCal URLs or sync hashes.
         priced.push({
+          airbnbListingId: bosque && property?.airbnb_listing_id && /^\d+$/.test(property.airbnb_listing_id)
+            ? property.airbnb_listing_id : undefined,
           id: l.id, property_id: l.property_id, display_name: l.display_name,
           max_guests: l.max_guests, floors: l.floors, demo_only: l.demo_only,
           orientation: l.orientation, country: property?.country, bedrooms: property?.bedrooms, pets_allowed: property?.pets_allowed ?? null,

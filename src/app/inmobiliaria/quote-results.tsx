@@ -7,19 +7,24 @@ import ExportProposal from './export-proposal';
 function HouseDetails({ house, title = false, compact = false }: { house: QuotedListing; title?: boolean; compact?: boolean }) {
   const t = useTranslations('rentalQuote');
   const orientation = house.orientation && ['north', 'east', 'west', 'south'].includes(house.orientation) ? house.orientation : null;
-  const description = t(house.display_name === 'Casa Merced' ? 'oneFloorPool' : house.display_name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors');
+  const number = /^Casa Bosque ([1-4])$/.exec(house.display_name)?.[1];
+  const description = number ? t(`bosque.${number}`) : t(house.display_name === 'Casa Merced' ? 'oneFloorPool' : house.display_name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors');
+  const airbnb = house.airbnbListingId && (
+    <a className="inline-block py-1 text-sm underline underline-offset-4" target="_blank" rel="noopener noreferrer"
+      href={`https://www.airbnb.com/rooms/${house.airbnbListingId}`}>Airbnb ↗</a>
+  );
   if (compact) return <div className="space-y-0.5 text-xs">
     <div className="flex flex-wrap items-baseline gap-x-2">
       {title && <h3 className="font-sans text-sm font-semibold">{house.display_name}</h3>}
       <p className="text-muted-foreground">{t('capacityShort', { guests: house.max_guests })}{orientation && <> · {t(`directions.${orientation}`)}</>}</p>
     </div>
-    <p className="text-muted-foreground">{description}</p>
+    <p className="text-muted-foreground">{description}</p>{airbnb}
   </div>;
   return <div className="space-y-0.5 text-sm">
     {title && <h3 className="font-sans text-sm font-semibold">{house.display_name}</h3>}
     <p className="font-medium">{t('capacity', { guests: house.max_guests })}</p>
     {orientation && <p className="text-muted-foreground">{t('orientation', { value: t(`directions.${orientation}`) })}</p>}
-    <p className="text-muted-foreground">{description}</p>
+    <p className="text-muted-foreground">{description}</p>{airbnb}
   </div>;
 }
 
