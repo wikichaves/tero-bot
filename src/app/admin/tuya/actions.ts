@@ -34,6 +34,10 @@ export async function assignDevice(input: {
   }
   const admin = createAdminClient();
 
+  const {data: previousDevice,error: previousError} = await admin.from("property_devices")
+    .select("property_id,room_id").eq("tuya_device_id",parsed.data.tuya_device_id).maybeSingle();
+  if (previousError) return {error:previousError.message};
+
   // If marking as primary, clear any other primary in this (property, kind).
   if (parsed.data.is_primary) {
     const { error: clearError } = await admin
@@ -54,6 +58,8 @@ export async function assignDevice(input: {
       property_id: parsed.data.property_id,
       device_kind: parsed.data.device_kind,
       is_primary: parsed.data.is_primary,
+      assignment_manual: true,
+      room_id: previousDevice?.property_id === parsed.data.property_id ? previousDevice.room_id : null,
     },
     { onConflict: "tuya_device_id" },
   );
@@ -93,6 +99,10 @@ export async function bulkAssignDevicesToProperty(input: {
   }
 
   const admin = createAdminClient();
+  const {data: previousDevices,error: previousError} = await admin.from("property_devices")
+    .select("tuya_device_id,property_id,room_id").in("tuya_device_id",parsed.data.devices.map(d=>d.id));
+  if(previousError) return {error:previousError.message};
+  const previousById = new Map((previousDevices ?? []).map(d=>[d.tuya_device_id,d]));
   const rows = parsed.data.devices.map((d) => ({
     tuya_device_id: d.id,
     tuya_device_name: d.name ?? null,
@@ -105,6 +115,8 @@ export async function bulkAssignDevicesToProperty(input: {
       category_name: d.category_name ?? undefined,
     }),
     is_primary: false,
+    assignment_manual: true,
+    room_id: previousById.get(d.id)?.property_id === parsed.data.property_id ? previousById.get(d.id)?.room_id ?? null : null,
   }));
 
   const { error } = await admin
@@ -145,6 +157,9 @@ export async function saveTuyaHomeMapping(input: {
 }) {
   await requireRole(["admin"]);
   const admin = createAdminClient();
+  const {data: placeMappings,error: mappingError} = await admin.from("tuya_room_property_mappings").select("tuya_room_id").eq("tuya_home_id",input.homeId).limit(1);
+  if(mappingError) return {error:mappingError.message};
+  if(placeMappings?.length) return {error:"Este hogar se administra por lugar, no como una sola casa."};
   if (input.action === "remove") {
     const { error } = await admin
       .from("tuya_home_overrides")
@@ -167,4 +182,20 @@ export async function saveTuyaHomeMapping(input: {
   }
   revalidatePath("/admin/tuya");
   return { ok: true };
+}
+
+const roomMappingsSchema = z.object({
+  homeId: z.string().min(1).max(100),
+  mappings: z.array(z.object({room_id:z.string().min(1).max(100),property_id:z.string().uuid().nullable()})).min(1).max(100),
+});
+export async function saveRoomPropertyMappings(input: z.infer<typeof roomMappingsSchema>) {
+  await requireRole(["admin"]);
+  const parsed = roomMappingsSchema.safeParse(input);
+  if (!parsed.success) return {error:"Invalid room mappings"};
+  try {
+    const {applyRoomPropertyMapping} = await import("@/lib/tuya/room-property-mapping");
+    await applyRoomPropertyMapping(parsed.data.homeId,parsed.data.mappings);
+    revalidatePath("/admin/tuya");
+    return {ok:true};
+  } catch (error) { return {error: error instanceof Error ? error.message : "Could not save mappings"}; }
 }

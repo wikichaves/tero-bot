@@ -28,6 +28,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { AssignDeviceButton } from "./assign-device-button";
 import { BulkAssignButton } from "./bulk-assign-button";
+import { RoomPropertyCard } from "./room-property-card";
 import { HomeMappingsCard } from "./home-mappings-card";
 import { SnapshotSensorsButton } from "./snapshot-sensors-button";
 import { SyncRoomsButton } from "./sync-rooms-button";
@@ -137,6 +138,8 @@ export default async function TuyaPage() {
   >[];
   const roomById = new Map(rooms.map((r) => [r.id, r]));
 
+  const {data: roomMappingRows} = await supabase.from("tuya_room_property_mappings").select("tuya_home_id");
+  const roomMappedHomes = new Set((roomMappingRows ?? []).map(row=>row.tuya_home_id));
   const totalDevices = homes.reduce((acc, h) => acc + h.devices.length, 0);
 
   return (
@@ -213,10 +216,12 @@ export default async function TuyaPage() {
         </CardContent>
       </Card>
 
+      <RoomPropertyCard homes={homes.map(({home})=>({id:String(home.home_id),name:home.name}))} properties={properties} />
+
       {/* WIK-95: card de mapping manual home→property. Solo si hay homes. */}
       {homes.length > 0 && (
         <HomeMappingsCard
-          homes={homes.map(({ home }) => {
+          homes={homes.filter(({home})=>!roomMappedHomes.has(String(home.home_id))).map(({ home }) => {
             const homeIdStr = String(home.home_id);
             const override = overrideByHomeId.get(homeIdStr);
             const isOverride = overrideByHomeId.has(homeIdStr);

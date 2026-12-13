@@ -1735,3 +1735,67 @@ grant execute on function public.reorder_properties(uuid[]) to authenticated;
 alter table public.properties add column if not exists bedrooms integer check (bedrooms between 0 and 100);
 alter table public.properties add column if not exists pets_allowed boolean;
 alter table public.properties add column if not exists floors integer check (floors in (1, 2));
+
+-- ─── Tuya room property mapping ───
+-- Rooms are identified within their home. NULL means intentionally unmapped.
+create table if not exists public.tuya_room_property_mappings (
+  tuya_home_id text not null,
+  tuya_room_id text not null,
+  property_id uuid references public.properties(id) on delete restrict,
+  primary key (tuya_home_id, tuya_room_id)
+);
+alter table public.tuya_room_property_mappings enable row level security;
+drop policy if exists tuya_room_mapping_read on public.tuya_room_property_mappings;
+create policy tuya_room_mapping_read on public.tuya_room_property_mappings for select
+  using (public.current_role() in ('admin','gestor'));
+alter table public.property_devices add column if not exists assignment_manual boolean not null default false;
+
+-- Service-only transaction: never delete device IDs or their historical snapshots.
+-- Caller supplies the full, freshly fetched home inventory, never browser device IDs.
+create or replace function public.apply_tuya_room_mapping(home_id text, mappings jsonb, devices jsonb)
+returns void language plpgsql set search_path = public as $$
+declare d jsonb; m jsonb; target uuid; old_device public.property_devices;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(home_id, 0));
+  for d in select value from jsonb_array_elements(devices) loop
+    select * into old_device from public.property_devices where tuya_device_id = d->>'id' for update;
+    if found and old_device.assignment_manual then continue; end if;
+    target := nullif(d->>'property_id','')::uuid;
+    if target is null then
+      if old_device.id is not null then
+        raise exception 'An assigned device has no mapped destination. Map its room or assign it manually first.';
+      end if;
+      continue;
+    end if;
+    insert into public.property_devices(tuya_device_id, tuya_device_name, property_id, device_kind, is_primary)
+      values(d->>'id', d->>'name', target, d->>'kind', false)
+      on conflict(tuya_device_id) do update set
+        property_id = excluded.property_id,
+        tuya_device_name = excluded.tuya_device_name,
+        room_id = case when property_devices.property_id = excluded.property_id then property_devices.room_id else null end,
+        is_primary = case when property_devices.property_id = excluded.property_id then property_devices.is_primary else false end
+      where not property_devices.assignment_manual;
+  end loop;
+  delete from public.tuya_room_property_mappings where tuya_home_id = home_id;
+  for m in select value from jsonb_array_elements(mappings) loop
+    insert into public.tuya_room_property_mappings values(home_id, m->>'room_id', nullif(m->>'property_id','')::uuid);
+  end loop;
+  -- Disable legacy whole-home inheritance, including when every room is unmapped.
+  insert into public.tuya_home_overrides(tuya_home_id,property_id) values(home_id,null)
+    on conflict(tuya_home_id) do update set property_id=null, updated_at=now();
+end;
+$$;
+revoke all on function public.apply_tuya_room_mapping(text,jsonb,jsonb) from public, anon, authenticated;
+grant execute on function public.apply_tuya_room_mapping(text,jsonb,jsonb) to service_role;
+
+-- ─── Breaker observations ───
+-- Service-only poll state and per-recipient delivery checkpoints.
+create table if not exists public.breaker_observations (
+  property_device_id uuid primary key references public.property_devices(id) on delete cascade,
+  state text,
+  observed_at timestamptz,
+  delivered jsonb not null default '{}'::jsonb,
+  lease_until timestamptz not null default '-infinity',
+  lease_token uuid
+);
+alter table public.breaker_observations enable row level security;

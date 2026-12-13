@@ -1836,5 +1836,15 @@
       "page": "Page {page} of {total}",
       "allOptions": "Compare the alternatives; each total is for one option, not all options combined."
     }
+  },
+  "tuyaRoomMapping": {
+    "title": "Smart Life places → houses",
+    "description": "Save the complete home to replace whole-home mapping. Devices inherit their place; manual assignments are preserved. For reception, create a non-rental property first. An already assigned device cannot be left unmapped. Reassigning a device also moves its historical consumption.",
+    "unavailable": "Mapping unavailable: check Tuya access and apply the room mapping schema before use.",
+    "unmapped": "Unmapped",
+    "save": "Save places",
+    "saving": "Saving…",
+    "saved": "Mapping saved",
+    "failed": "Could not save"
   }
 }
