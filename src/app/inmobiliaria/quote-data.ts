@@ -1,3 +1,4 @@
+import { BOSQUE_OPENING } from '@/lib/inmobiliaria/bosque';
 import { hasPrivateGallery } from '@/lib/inmobiliaria/photos';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -52,7 +53,7 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
       if (busy.has(l.property_id)) continue;
       try {
         const bosque = !l.demo_only && /^Casa Bosque [1-4]$/.test(l.display_name);
-        if (bosque && (nights(search) < 3 || nights(search) > 365)) continue;
+        if (bosque && (checkIn < BOSQUE_OPENING || nights(search) < 3 || nights(search) > 365)) continue;
         const seasons = l.rental_rate_seasons ?? [];
         if (seasons.length >= 1000 || new Set(seasons.map(s => s.currency)).size !== 1) {
           throw new Error('Incomplete or mixed-currency rates');

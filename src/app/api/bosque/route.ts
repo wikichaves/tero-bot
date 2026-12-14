@@ -1,3 +1,4 @@
+import { BOSQUE_OPENING } from '@/lib/inmobiliaria/bosque';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { availabilityConfirmed, occupiedPropertyIds } from '@/lib/inmobiliaria/availability';
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   const checkIn = params.get('checkIn') ?? '';
   const checkOut = params.get('checkOut') ?? '';
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Montevideo' }).format(new Date());
-  if (!validDate(checkIn) || !validDate(checkOut) || checkIn < today || checkIn < '2026-12-26' ||
+  if (!validDate(checkIn) || !validDate(checkOut) || checkIn < today || checkIn < BOSQUE_OPENING ||
       checkOut <= checkIn || nights({ checkIn, checkOut }) < 3 ||
       Date.parse(checkOut) > Date.parse(today) + 366 * 86400000) {
     return Response.json({ error: 'dates' }, { status: 400 });

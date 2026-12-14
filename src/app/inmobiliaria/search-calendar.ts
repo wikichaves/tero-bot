@@ -1,3 +1,4 @@
+import { BOSQUE_OPENING } from '@/lib/inmobiliaria/bosque';
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { quote, type Season } from '@/lib/inmobiliaria/pricing';
@@ -18,7 +19,9 @@ export async function loadSearchCalendar(ids: string[] | null, country: string):
   for (const listing of data ?? []) {
     const seasons = listing.rental_rate_seasons;
     if (!seasons.length || seasons.length >= 1000 || new Set(seasons.map(s => s.currency)).size !== 1) continue;
-    const rates = seasons.map((s): Season => ({ start: s.start_date, end: s.end_date, nightlyRate: Number(s.nightly_rate), currency: s.currency }));
+    const bosque = !listing.demo_only && /^Casa Bosque [1-4]$/.test(listing.display_name);
+    const rates = seasons.map((s): Season => ({ start: bosque && s.start_date < BOSQUE_OPENING ? BOSQUE_OPENING : s.start_date, end: s.end_date, nightlyRate: Number(s.nightly_rate), currency: s.currency })).filter(rate => rate.start < rate.end);
+    if (!rates.length) continue;
     const first = [...rates].sort((a, b) => a.start.localeCompare(b.start))[0];
     try {
       const next = new Date(`${first.start}T00:00:00Z`);

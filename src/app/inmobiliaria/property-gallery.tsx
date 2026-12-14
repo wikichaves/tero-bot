@@ -48,7 +48,13 @@ export function PropertyGallery({ propertyId, name, eager = false }: { propertyI
         move(event.key === 'ArrowLeft' ? -1 : 1);
       }
     }}>
-    {src ? <Image src={src} alt={photo ? t(photo.caption) : name} loading={eager && !photo ? "eager" : "lazy"} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px" className="object-cover" />
+    {src ? <Image src={src} alt={photo ? t(photo.caption) : name} loading={eager || photo ? "eager" : "lazy"} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover motion-safe:animate-pulse"
+      key={src} onLoad={event => event.currentTarget.classList.remove('motion-safe:animate-pulse')}
+      onError={event => {
+        event.currentTarget.classList.remove('motion-safe:animate-pulse');
+        setPlaying(false);
+        setIndex(0);
+      }} />
       : <PropertyThumb propertyId={propertyId} size="cover" alt={name} eager={eager} className="absolute inset-0 aspect-auto h-full w-full rounded-none" />}
     {total > 1 && <div className="absolute inset-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/gallery:opacity-100 [@media(hover:hover)]:group-focus-within/gallery:opacity-100">
       <Button type="button" variant="ghost" size="icon-sm" aria-label={t('previous')} onClick={() => move(-1)} className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-background"><ChevronLeft aria-hidden="true" /></Button>

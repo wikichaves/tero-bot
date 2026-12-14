@@ -1,3 +1,4 @@
+import { airbnbUrl } from '@/lib/inmobiliaria/bosque';
 import { hasPrivateGallery } from '@/lib/inmobiliaria/photos';
 import { AvailabilityHeader } from '../availability/header';
 import { getTranslations } from 'next-intl/server';
@@ -78,7 +79,7 @@ export default async function InmobiliariaPage({
             <p className="mt-1 text-sm text-muted-foreground">{/^Casa Bosque [1-4]$/.test(house.name) ? t(`bosque.${house.name.slice(-1)}`) : t(house.name === 'Casa Merced' ? 'oneFloorPool' : house.name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors')}</p>
             {house.airbnb_listing_id && /^\d+$/.test(house.airbnb_listing_id) && (/^Casa Bosque [1-4]$/.test(house.name) || hasPrivateGallery(house.id)) &&
               <a className="inline-block py-1 text-sm underline underline-offset-4" target="_blank" rel="noopener noreferrer"
-                href={`https://www.airbnb.com/rooms/${house.airbnb_listing_id}`}>Airbnb ↗</a>}
+                href={airbnbUrl(house.airbnb_listing_id)}>Airbnb ↗</a>}
           </article>)}
         </div>
       </section>}

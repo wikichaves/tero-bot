@@ -1,3 +1,4 @@
+import { airbnbUrl } from '@/lib/inmobiliaria/bosque';
 import { useLocale, useTranslations } from 'next-intl';
 import { PropertyGallery } from './property-gallery';
 import type { QuotedListing, RentalOption } from '@/lib/inmobiliaria/options';
@@ -11,7 +12,7 @@ function HouseDetails({ house, title = false, compact = false }: { house: Quoted
   const description = number ? t(`bosque.${number}`) : t(house.display_name === 'Casa Merced' ? 'oneFloorPool' : house.display_name === '14 de Julio' ? 'twoFloorsTerrace' : house.floors === 1 ? 'oneFloor' : house.floors === 2 ? 'twoFloors' : 'unknownFloors');
   const airbnb = house.airbnbListingId && (
     <a className="inline-block py-1 text-sm underline underline-offset-4" target="_blank" rel="noopener noreferrer"
-      href={`https://www.airbnb.com/rooms/${house.airbnbListingId}`}>Airbnb ↗</a>
+      href={airbnbUrl(house.airbnbListingId)}>Airbnb ↗</a>
   );
   if (compact) return <div className="space-y-0.5 text-xs">
     <div className="flex flex-wrap items-baseline gap-x-2">
