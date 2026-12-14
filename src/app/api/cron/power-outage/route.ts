@@ -1,3 +1,8 @@
+import {
+  faultLabels,
+  decodeFault,
+  getDeviceFaultLogs,
+} from "@/lib/tuya/fault-logs";
 import { monitorBreakers } from "@/lib/energy/breaker-monitor";
 import { NextResponse } from "next/server";
 import { evaluatePowerOutages } from "@/lib/sensors/power-outage";
@@ -23,8 +28,54 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
 
   const start = Date.now();
   try {
-    const result = await evaluatePowerOutages();
-    const breakers = await monitorBreakers();
+    const specs = new Map<string, Promise<string[]>>();
+    function labels(id: string) {
+      if (!specs.has(id)) specs.set(id, faultLabels(id));
+      return specs.get(id)!;
+    }
+    const windows = new Map<
+      string,
+      { from: number; rows: Awaited<ReturnType<typeof getDeviceFaultLogs>> }
+    >();
+    async function history(id: string, from: number, end: number) {
+      const cached = windows.get(id);
+      if (cached && cached.from <= from)
+        return cached.rows.filter((r) => r.event_time >= from);
+      const since = Math.min(from, start - 1800000);
+      const rows = await getDeviceFaultLogs(id, since, end);
+      windows.set(id, { from: since, rows });
+      return rows.filter((r) => r.event_time >= from);
+    }
+    const result = await evaluatePowerOutages(labels, history, start);
+    const breakers = await monitorBreakers(
+      history,
+      async (id, code, en) => {
+        const names = decodeFault(code, await labels(id)).labels;
+        const terms: Record<string, string> = en
+          ? {
+              leakagecurr_alarm: "Leakage current",
+              short_circuit_alarm: "Short circuit",
+              overload_alarm: "Overload",
+              outage_alarm: "Outage",
+              surge_alarm: "Surge",
+            }
+          : {
+              leakagecurr_alarm: "Fuga de corriente",
+              short_circuit_alarm: "Cortocircuito",
+              overload_alarm: "Sobrecarga",
+              outage_alarm: "Corte",
+              surge_alarm: "Pico de tensión",
+            };
+        return (
+          (en ? "Alarm · " : "Alarma · ") +
+          names.map((x) => terms[x] ?? x).join(", ") +
+          " (" +
+          code +
+          ")"
+        );
+      },
+      start,
+    );
     console.log(
       JSON.stringify({
         event: "cron.power_outage",
@@ -34,7 +85,7 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
         breakers,
       }),
     );
-    return NextResponse.json({...result,breakers});
+    return NextResponse.json({ ...result, breakers });
   } catch (e) {
     const msg = (e as Error).message;
     console.log(
