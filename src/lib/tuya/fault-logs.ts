@@ -27,51 +27,19 @@ type LogsResponse = {
   current_row_key?: string;
 };
 
-/**
- * Bits del DP `fault` (bitmap entero). Los marcados `powerLoss` implican que
- * el breaker dejó de tener tensión de línea — eso es lo que tratamos como
- * "corte de luz". El resto (sobrecarga, fuga, etc.) son fallas eléctricas que
- * NO son un corte y no disparan la alarma de power-outage.
- */
-const FAULT_BITS: Record<number, { label: string; powerLoss?: boolean }> = {
-  0x0001: { label: "short_circuit" },
-  0x0002: { label: "overload" },
-  0x0004: { label: "leakage_current" },
-  0x0008: { label: "over_temperature" },
-  0x0010: { label: "over_current" },
-  0x0020: { label: "unbalance" },
-  0x0040: { label: "over_voltage" },
-  0x0080: { label: "undervoltage", powerLoss: true },
-  0x0100: { label: "phase_loss", powerLoss: true },
-  0x0200: { label: "outage", powerLoss: true },
-  0x0400: { label: "magnetism" },
-};
-
-export type DecodedFault = {
-  code: number;
-  labels: string[];
-  isPowerLoss: boolean;
-};
-
-/** Decodifica el bitmap `fault` en labels legibles + si implica corte de luz. */
-export function decodeFault(code: number): DecodedFault {
-  if (!Number.isFinite(code) || code <= 0) {
-    return { code: code > 0 ? code : 0, labels: [], isPowerLoss: false };
-  }
+export function decodeFault(code: number, bitmap: string[]) {
+  if (!Number.isSafeInteger(code) || code < 0 || code > 0xffffffff)
+    throw new Error("Invalid fault code");
   const labels: string[] = [];
-  let isPowerLoss = false;
-  for (let bit = 0; bit < 31; bit++) {
-    const mask = 1 << bit;
-    if ((code & mask) === 0) continue;
-    const known = FAULT_BITS[mask];
-    if (known) {
-      labels.push(known.label);
-      if (known.powerLoss) isPowerLoss = true;
-    } else {
-      labels.push(`bit${bit}`);
-    }
-  }
-  return { code, labels, isPowerLoss };
+  for (let i = 0; i < 32; i++)
+    if (code & (1 << i)) labels.push(bitmap[i] ?? "bit_" + i);
+  return {
+    code,
+    labels,
+    isPowerLoss: labels.some((x) =>
+      /^(undervoltage|miss_phase|phase_loss|outage)(_alarm)?$/.test(x),
+    ),
+  };
 }
 
 /**
@@ -113,10 +81,29 @@ export async function getDeviceFaultLogs(
       }
     }
 
-    if (!res.has_next || !res.current_row_key) break;
+    if (!res.has_next) break;
+    if (!res.current_row_key || page === 19)
+      throw new Error("Incomplete fault history");
     rowKey = res.current_row_key;
   }
 
   out.sort((a, b) => a.event_time - b.event_time);
   return out;
+}
+
+// Fault bit positions vary by firmware. Use the device's ordered DP labels.
+export async function faultLabels(id: string): Promise<string[]> {
+  const spec = await tuyaFetch<{ status: { code: string; values: string }[] }>(
+    "GET",
+    `/v1.0/devices/${id}/specifications`,
+  );
+  const values = spec.status.find((s) => s.code === "fault")?.values;
+  const labels = values && JSON.parse(values).label;
+  if (
+    !Array.isArray(labels) ||
+    !labels.length ||
+    !labels.every((x) => typeof x === "string")
+  )
+    throw new Error("Missing fault bitmap");
+  return labels;
 }
