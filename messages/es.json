@@ -108,6 +108,22 @@
         "title": "Propiedades",
         "description": "Configurá las casas y sus datos operativos."
       },
+      "ttlock": {
+        "title": "Portera · TTLock",
+        "description": "Consultá batería y señal de ambos módulos.",
+        "refresh": "Actualizar",
+        "note": "Últimos datos informados por TTLock en hora de Uruguay. No indican si la portera está abierta o cerrada.",
+        "error": "No se pudo consultar TTLock. Reintentá y, si persiste, revisá la autorización.",
+        "inside": "Adentro",
+        "outside": "Afuera",
+        "missing": "Módulo sin autorización verificada",
+        "battery": "Batería",
+        "unknown": "No se pudo verificar el gateway",
+        "none": "Sin gateway asociado",
+        "linked": "Gateway asociado",
+        "signal": "Señal",
+        "updated": "Última lectura de señal"
+      },
       "tuya": {
         "title": "Dispositivos Tuya",
         "description": "Vinculá y administrá los dispositivos conectados."

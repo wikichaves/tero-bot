@@ -108,6 +108,22 @@
         "title": "Properties",
         "description": "Configure properties and their operational details."
       },
+      "ttlock": {
+        "title": "Gate · TTLock",
+        "description": "Check battery and signal for both modules.",
+        "refresh": "Refresh",
+        "note": "Latest TTLock readings in Uruguay time. They do not indicate whether the gate is open or closed.",
+        "error": "Could not reach TTLock. Retry and check authorization if the problem persists.",
+        "inside": "Inside",
+        "outside": "Outside",
+        "missing": "Module authorization unverified",
+        "battery": "Battery",
+        "unknown": "Gateway could not be verified",
+        "none": "No linked gateway",
+        "linked": "Gateway linked",
+        "signal": "Signal",
+        "updated": "Last signal reading"
+      },
       "tuya": {
         "title": "Tuya devices",
         "description": "Connect and manage linked devices."

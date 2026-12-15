@@ -20,6 +20,7 @@ const sections = [
     key: "devices",
     cards: [
       { key: "tuya", href: "/admin/tuya" },
+      { key: "ttlock", href: "/admin/ttlock" },
       { key: "locks", href: "/admin/tuya/lock" },
       { key: "alarms", href: "/admin/alarms" },
     ],

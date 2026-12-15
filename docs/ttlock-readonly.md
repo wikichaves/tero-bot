@@ -2,13 +2,13 @@
 
 ## Estado y alcance
 
-Código preparado para revisión; **no conectado a una ruta, cron, interfaz, sincronización de reservas ni despliegue de producción**. El cliente solo consulta TTLock. El planner calcula una propuesta de vigencia; no genera ni programa un PIN. `eligible: true` significa únicamente que los datos permiten simular, nunca que se puede entregar un acceso. `readyForGuest` permanece siempre en `false`.
+La vista de solo lectura en `/admin/ttlock` consulta batería y señal al entrar o actualizar. Requiere rol admin. La asociación con un gateway no confirma conectividad actual ni posición física. El simulador permanece desconectado.
 
 No se modifica la integración Tuya existente. No se cambian esquemas, reservas, permisos, ajustes de cerraduras ni mensajes. No hay dependencias nuevas.
 
 ### Modalidad actual: bajo pedido
 
-La operación TTLock se mantiene **on demand**, por pedido explícito del operador. No conectar estas funciones a reservas, cron ni envío automático; no establecer horarios predeterminados mientras el operador los evalúa. El planner sigue siendo una simulación opcional: cada pedido que necesite una vigencia debe aportar sus horarios explícitos o datos verificados de la reserva, y rechazar datos faltantes. Bajo pedido no significa acceso permanente ni autoriza crear PINs o abrir cerraduras. Publicar este código para revisión no activa una interfaz operativa ni un despliegue.
+La operación TTLock se mantiene **on demand**, por pedido explícito del operador. No conectar estas funciones a reservas, cron ni envío automático; no establecer horarios predeterminados mientras el operador los evalúa. El planner sigue siendo una simulación opcional: cada pedido que necesite una vigencia debe aportar sus horarios explícitos o datos verificados de la reserva, y rechazar datos faltantes. Bajo pedido no significa acceso permanente ni autoriza crear PINs o abrir cerraduras.
 
 ## Mapeo explícito
 
@@ -44,11 +44,11 @@ Cada endpoint usa proyección positiva de campos escalares con tipos y longitude
 
 ### Credenciales y futura activación
 
-El adaptador de servidor espera exclusivamente `TTLOCK_CLIENT_ID` y `TTLOCK_ACCESS_TOKEN`. **No fueron provisionados en producción en esta preparación**. No usar `NEXT_PUBLIC_*`, argumentos de shell, URL, archivos versionados ni logs. El consumidor debe leerlos desde el almacén de secretos aprobado en el entorno de despliegue. La contraseña de la app, client secret y refresh token no son necesarios para estas consultas y deben permanecer fuera de este cliente.
+Configurar `TTLOCK_CLIENT_ID` y `TTLOCK_ACCESS_TOKEN` como variables sensibles del servidor en producción. Mantener la contraseña, el secreto de cliente y el token de renovación fuera del proyecto.
 
-La renovación del access token no está implementada: antes de activar consultas en producción, definir un consumidor separado de renovación, almacenamiento protegido y manejo de expiración. Ante fallo de autenticación, detener consultas y mostrar estado no verificado; no reintentar mediante otra cuenta o región ni sustituir credenciales.
+Renovar manualmente el token antes del vencimiento que indique TTLock y volver a desplegar. Si falla la autenticación, la vista informa que no pudo consultar los módulos.
 
-Si se incorpora una ruta o acción, usar la autorización admin existente del repositorio y limitar la consulta a estas propiedades/módulos antes de llamar al cliente. No exponer el core por una ruta pública, roles agency/owner no autorizados, RPC sin control o componentes cliente. Añadir pruebas de autorización en ese momento. No hay rutas nuevas en este cambio.
+Las consultas se limitan a los módulos autorizados. No hay controles de apertura, generación de códigos ni consultas programadas.
 
 ## Simulación de reservas
 
