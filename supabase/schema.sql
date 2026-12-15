@@ -1799,3 +1799,26 @@ create table if not exists public.breaker_observations (
   lease_token uuid
 );
 alter table public.breaker_observations enable row level security;
+
+-- ─── TTLock profile links and access history ───
+create table if not exists public.gate_links (
+  lock_id bigint not null,
+  code_id bigint not null,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  primary key(lock_id, code_id)
+);
+create table if not exists public.gate_activity (
+  id uuid primary key default gen_random_uuid(),
+  actor uuid not null,
+  profile_id uuid,
+  lock_id bigint not null,
+  code_id bigint,
+  operation text not null check (operation in ('link','unlink','create','change','remove','reveal')),
+  outcome text not null default 'pending' check (outcome in ('pending','verified','uncertain')),
+  created_at timestamptz not null default now()
+);
+alter table public.gate_links enable row level security;
+alter table public.gate_activity enable row level security;
+revoke all on public.gate_links, public.gate_activity from anon, authenticated, public;
+grant select, insert, delete on public.gate_links to service_role;
+grant select, insert, update on public.gate_activity to service_role;
