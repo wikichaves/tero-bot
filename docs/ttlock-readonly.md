@@ -2,7 +2,7 @@
 
 ## Estado y alcance
 
-La vista de solo lectura en `/admin/ttlock` consulta batería y señal al entrar o actualizar. Requiere rol admin. La asociación con un gateway no confirma conectividad actual ni posición física. El simulador permanece desconectado.
+La vista de administración en `/admin/ttlock` consulta batería y señal al entrar o actualizar. Requiere rol admin. La asociación con un gateway no confirma conectividad actual ni posición física. El simulador permanece desconectado.
 
 No se modifica la integración Tuya existente. No se cambian esquemas, reservas, permisos, ajustes de cerraduras ni mensajes. No hay dependencias nuevas.
 
@@ -48,7 +48,11 @@ Configurar `TTLOCK_CLIENT_ID` y `TTLOCK_ACCESS_TOKEN` como variables sensibles d
 
 Renovar manualmente el token antes del vencimiento que indique TTLock y volver a desplegar. Si falla la autenticación, la vista informa que no pudo consultar los módulos.
 
-Las consultas se limitan a los módulos autorizados. No hay controles de apertura, generación de códigos ni consultas programadas.
+Las consultas se limitan a los módulos autorizados. No hay controles de apertura ni consultas programadas.
+
+## Gestión manual de PIN
+
+El cliente separado de codes.ts permite listar, revelar, crear, cambiar y revocar bajo confirmación del administrador. Vincular o desvincular modifica solo gate_links. La eliminación de un perfil elimina su asociación, pero no revoca el PIN. Revisar TTLock antes de eliminar perfiles. gate_activity registra cada operación por módulo sin guardar el PIN. Si una operación queda sin confirmar, revisar ambos módulos antes de reintentar o entregar el PIN. Los invitados requieren fechas explícitas.
 
 ## Simulación de reservas
 
@@ -104,6 +108,6 @@ La batería cubre el contrato HTTP y de permisos por ID, redacción, timeout del
 - https://euopen.ttlock.com/doc/api/v3/key/list
 - https://euopen.ttlock.com/doc/api/v3/lock/detail
 - https://euopen.ttlock.com/doc/api/v3/gateway/listByLock
-- https://euopen.ttlock.com/document-pages/en/cloud/passcode/add (solo documentación; no llamado)
+- https://euopen.ttlock.com/document-pages/en/cloud/passcode/add (alta manual)
 
 Se eligió un cliente REST mínimo con fetch nativo después de revisar SDKs móviles y wrappers comunitarios: para estas tres consultas, evitar una dependencia con acciones de cerradura reduce la superficie y permite comprobar una allowlist explícita.

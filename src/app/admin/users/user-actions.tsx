@@ -1,5 +1,6 @@
 "use client";
 
+import {useRouter} from "next/navigation";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { MoreHorizontal } from "lucide-react";
@@ -37,6 +38,7 @@ export function UserActions({
   botWhatsappNumber: string | null;
 }) {
   const t = useTranslations("usersPage");
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
   const [resetPwdOpen, setResetPwdOpen] = useState(false);
@@ -119,6 +121,9 @@ export function UserActions({
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => router.push(`/admin/ttlock?profile=${profile.id}`)}>
+            {t("gate")}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {t("menu.edit")}
           </DropdownMenuItem>
