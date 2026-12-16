@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
@@ -56,6 +57,7 @@ export function AlarmRuleRow({
   propertyById: Map<string, Pick<Property, "id" | "name">>;
   roomById: Map<string, Pick<Room, "id" | "name" | "property_id">>;
 }) {
+  const t = useTranslations("adminAlarmDialog");
   const [pending, startTransition] = useTransition();
   // Dialog state controlled aquí (no en el dialog) para evitar el bug de
   // Base UI cuando un DialogTrigger se renderea adentro de un
@@ -124,7 +126,9 @@ export function AlarmRuleRow({
           )}
         </div>
         <span className="text-xs text-muted-foreground">
-          {scopeLabel} · debounce {rule.debounce_minutes} min
+          {scopeLabel} · {rule.metric === "power_outage"
+            ? t("powerOutageSchedule")
+            : `debounce ${rule.debounce_minutes} min`}
         </span>
       </div>
       <DropdownMenu>

@@ -1002,7 +1002,8 @@
       "created": "Rule created.",
       "updated": "Rule updated."
     },
-    "powerOutageHint": "We alert you when the breaker for the property goes offline (likely a power cut). We wait the configured debounce minutes before alerting, to avoid notifying on very brief blips."
+    "powerOutageSchedule": "History checked every 10 min",
+    "powerOutageHint": "We check Tuya’s fault history every 10 minutes. If we detect a possible power outage, we try to notify you without an additional 15-minute delay. This rule does not detect current leakage."
   },
   "adminTuyaPage": {
     "subtitle": "Smart Life / Tuya Open API integration.",
