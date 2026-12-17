@@ -1351,6 +1351,8 @@ create table if not exists public.rental_listings (id uuid primary key default g
 create table if not exists public.rental_rate_seasons (id uuid primary key default gen_random_uuid(), listing_id uuid not null references public.rental_listings(id) on delete cascade, label text not null, start_date date not null, end_date date not null, nightly_rate numeric not null check(nightly_rate >= 0), currency text not null default 'USD' check(currency ~ '^[A-Z]{3}$'), check(start_date < end_date));
 alter table public.rental_listings add column if not exists floors integer check (floors in (1,2));
 alter table public.rental_listings enable row level security; alter table public.rental_rate_seasons enable row level security;
+-- RLS does not control table-wide TRUNCATE privileges.
+revoke truncate on table public.rental_listings, public.rental_rate_seasons from anon;
 -- ─── Rental quote policies ───
 alter table public.rental_listings add column if not exists orientation text check (orientation in ('north','east','west','south'));
 alter table public.rental_listings add column if not exists weekly_discount_pct numeric not null default 0 check (weekly_discount_pct between 0 and 100);
