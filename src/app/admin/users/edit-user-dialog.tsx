@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import type { Profile, Property, UserRole } from "@/lib/types";
 import { ALL_ROLES } from "@/lib/roles";
-import { updateProfile } from "./actions";
+import { setPowerOutageWhatsAppAlerts, updateProfile } from "./actions";
 import { LOCALES, LOCALE_LABELS, isLocale } from "@/i18n/locales";
 
 export function EditUserDialog({
@@ -26,6 +26,7 @@ export function EditUserDialog({
   scopedPropertyIds,
   open,
   onOpenChange,
+  receivesPowerOutageAlerts,
 }: {
   profile: Profile;
   /** WIK-248: un admin no puede cambiarse su propio rol — el select se
@@ -35,6 +36,7 @@ export function EditUserDialog({
   scopedPropertyIds: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  receivesPowerOutageAlerts: boolean;
 }) {
   const roleLabel = useTranslations("roleLabels");
   const t = useTranslations("usersPage");
@@ -49,6 +51,7 @@ export function EditUserDialog({
   // WIK-248: el rol se edita dentro del modal. El estado controla la
   // visibilidad del bloque de propiedades (solo aplica a no-admin).
   const [role, setRole] = useState<UserRole>(profile.role);
+  const [powerOutageAlerts, setPowerOutageAlerts] = useState(receivesPowerOutageAlerts);
   const isAdmin = role === "admin";
   const contactEmail = profile.email;
 
@@ -86,6 +89,17 @@ export function EditUserDialog({
       if (result?.error) {
         toast.error(result.error);
         return;
+      }
+      if (
+        (profile.role === "admin" || profile.role === "gestor") &&
+        (role === "admin" || role === "gestor") &&
+        powerOutageAlerts !== receivesPowerOutageAlerts
+      ) {
+        const alertResult = await setPowerOutageWhatsAppAlerts(profile.id, powerOutageAlerts);
+        if (alertResult?.error) {
+          toast.error(alertResult.error);
+          return;
+        }
       }
       toast.success(t("toast.updated"));
       onOpenChange(false);
@@ -185,6 +199,12 @@ export function EditUserDialog({
                   {t("fields.propertiesHint")}
                 </p>
               </div>
+            )}
+            {(profile.role === "admin" || profile.role === "gestor") && (
+              <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" checked={powerOutageAlerts} onChange={(event) => setPowerOutageAlerts(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+                <span><span className="font-medium">{t("fields.powerOutageAlerts")}</span><span className="block text-xs text-muted-foreground">{t("fields.powerOutageAlertsHint")}</span></span>
+              </label>
             )}
             <div className="grid gap-2">
               <Label htmlFor="language">{tLang("label")}</Label>

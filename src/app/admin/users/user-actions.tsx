@@ -24,6 +24,7 @@ export function UserActions({
   allProperties,
   scopedPropertyIds,
   botWhatsappNumber,
+  receivesPowerOutageAlerts,
 }: {
   profile: Profile;
   isSelf: boolean;
@@ -36,6 +37,7 @@ export function UserActions({
   /** Número del bot (E.164 sin "+") para el link de activación wa.me.
    *  null si WHATSAPP_DISPLAY_NUMBER no está configurado. */
   botWhatsappNumber: string | null;
+  receivesPowerOutageAlerts: boolean;
 }) {
   const t = useTranslations("usersPage");
   const router = useRouter();
@@ -171,6 +173,7 @@ export function UserActions({
         scopedPropertyIds={scopedPropertyIds}
         open={editOpen}
         onOpenChange={setEditOpen}
+        receivesPowerOutageAlerts={receivesPowerOutageAlerts}
       />}
       {resetPwdOpen && (
         <ResetPasswordDialog
