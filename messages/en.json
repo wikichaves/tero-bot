@@ -566,6 +566,7 @@
     }
   },
   "energyPage": {
+    "periodLabel": "Period",
     "title": "Energy",
     "subtitlePre": "Live consumption per property. History via hourly snapshots. Tariff and currency are configured per property in ",
     "subtitleLink": "/admin/properties",
@@ -601,6 +602,7 @@
       "errorHint": "There are errors — check browser console for details."
     },
     "deviceCard": {
+      "currencyLabel": "Currency",
       "home": "Home:",
       "property": "Property:",
       "unassigned": "Unassigned",

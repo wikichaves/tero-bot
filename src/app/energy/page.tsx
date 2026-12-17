@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
-import { Button } from "@/components/ui/button";
+import { EnergyRangeSelector } from "./energy-toggle-group";
 import {
   Card,
   CardContent,
@@ -539,7 +539,6 @@ async function Header({
   const t = await getTranslations("energyPage");
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-4xl">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
@@ -553,31 +552,20 @@ async function Header({
             {t("subtitlePost")}
           </p>
         </div>
-        {/* WIK-167: estos buttons solo le sirven a admin. El snapshot
-            ahora es manual override del cron (Backfill) o un debug
-            tool — un gestor no debería poder disparar requests a Tuya
-            ni pisar la tabla con backfills. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <EnergyRangeSelector
+          label={t("periodLabel")}
+          value={range}
+          options={(Object.keys(RANGES) as RangeKey[]).map(r => ({
+            value: r, label: t(`ranges.${r}` as const),
+          }))}
+        />
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2">
             <SnapshotButton />
             <BackfillButton />
           </div>
         )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(RANGES) as RangeKey[]).map((r) => (
-          <Link
-            key={r}
-            href={r === "24h" ? "/energy" : `/energy?range=${r}`}
-          >
-            <Button
-              variant={range === r ? "default" : "outline"}
-              size="sm"
-            >
-              {t(`ranges.${r}` as const)}
-            </Button>
-          </Link>
-        ))}
       </div>
     </div>
   );

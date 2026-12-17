@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { parseISO } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { EnergyToggleGroup } from "./energy-toggle-group";
 import { formatShortDateTime } from "@/lib/i18n/date";
 import {
   Card,
@@ -236,26 +236,16 @@ export function DeviceEnergyCard({
           </p>
         </div>
 
-          {supportsLocal && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              variant={costCurrency === "USD" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setCostCurrency("USD")}
-            >
-              USD
-            </Button>
-            <Button
-              variant={
-                costCurrency === localCurrency ? "default" : "outline"
-              }
-              size="sm"
-              onClick={() => setCostCurrency(localCurrency)}
-            >
-              {localCurrency}
-            </Button>
+        {supportsLocal && (
+          <div className="mt-3">
+            <EnergyToggleGroup
+              label={t("currencyLabel")}
+              value={costCurrency}
+              options={["USD", localCurrency].map(value => ({value, label: value}))}
+              onChange={setCostCurrency}
+            />
           </div>
-          )}
+        )}
       </CardHeader>
       <CardContent>
         {/* Stats en vivo — sólo cuando hay reading válida. */}
