@@ -39,7 +39,6 @@ function formatRate(n: number, digits = 2): string {
     minimumFractionDigits: hasDecimals ? digits : 0,
   });
 }
-import type { ChartMetric } from "./device-energy-chart";
 import {
   BillComparisonsTable,
   type BillComparison,
@@ -69,16 +68,6 @@ const DeviceEnergyChart = dynamic(
 );
 
 /**
- * Card client component que maneja los toggles per-device (WIK-99 v6):
- *
- *   1. **Métrica del chart**: Amperes (A, default) vs kWh consumido
- *      por hora. Amperes es lo que se reporta directo del breaker;
- *      kWh requiere derivar deltas entre snapshots consecutivos.
- *
- *   2. **Moneda del costo**: USD (default) vs moneda local de la
- *      property (UYU o ARS). El estado guarda la elección entre
- *      renders. El gasto aparece como segunda línea en el chart
- *      (azul punteada, igual estilo que humedad en /rooms).
  *
  * El switch de unidad global se sacó del header — cada device pelea
  * su propia moneda según la property a la que pertenece.
@@ -140,8 +129,6 @@ export function DeviceEnergyCard({
     readError,
     tariff,
     currency,
-    todayKwh,
-    rangeKwh,
     rangeFirstSnapshotIso,
     rangeSnapshots,
     outages,
@@ -149,10 +136,7 @@ export function DeviceEnergyCard({
     isDefaultTariff,
   } = ctx;
 
-  // Toggle 1: métrica del chart. Default: amperes.
-  const [metric, setMetric] = useState<ChartMetric>("amperes");
-
-  // Toggle 2: moneda del costo. Default: USD. Opciones según el
+  // Selector: moneda del costo. Default: USD. Opciones según el
   // currency de la property (UYU o ARS).
   const localCurrency = currency.toUpperCase();
   const supportsLocal = localCurrency === "UYU" || localCurrency === "ARS";
@@ -211,7 +195,10 @@ export function DeviceEnergyCard({
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
               {device.name}
-              <Badge variant={device.online ? "default" : "secondary"}>
+              <Badge
+                variant={device.online ? "default" : "secondary"}
+                className={device.online ? "bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300" : undefined}
+              >
                 {device.online ? "online" : "offline"}
               </Badge>
             </CardTitle>
@@ -249,48 +236,26 @@ export function DeviceEnergyCard({
           </p>
         </div>
 
-        {/* Toggles per-card: métrica del chart + moneda del costo */}
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap gap-2">
+          {supportsLocal && (
+          <div className="mt-3 flex flex-wrap gap-2">
             <Button
-              variant={metric === "amperes" ? "default" : "outline"}
+              variant={costCurrency === "USD" ? "default" : "outline"}
               size="sm"
-              onClick={() => setMetric("amperes")}
+              onClick={() => setCostCurrency("USD")}
             >
-              {t("amperes")}
+              USD
             </Button>
             <Button
-              variant={metric === "kwh" ? "default" : "outline"}
+              variant={
+                costCurrency === localCurrency ? "default" : "outline"
+              }
               size="sm"
-              onClick={() => setMetric("kwh")}
+              onClick={() => setCostCurrency(localCurrency)}
             >
-              {t("kwh")}
+              {localCurrency}
             </Button>
           </div>
-          {supportsLocal && (
-            <>
-              <div className="h-5 w-px bg-border" aria-hidden />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant={costCurrency === "USD" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setCostCurrency("USD")}
-                >
-                  USD
-                </Button>
-                <Button
-                  variant={
-                    costCurrency === localCurrency ? "default" : "outline"
-                  }
-                  size="sm"
-                  onClick={() => setCostCurrency(localCurrency)}
-                >
-                  {localCurrency}
-                </Button>
-              </div>
-            </>
           )}
-        </div>
       </CardHeader>
       <CardContent>
         {/* Stats en vivo — sólo cuando hay reading válida. */}
@@ -331,43 +296,17 @@ export function DeviceEnergyCard({
           </div>
         )}
 
-        {/* Chart — métrica seleccionada (amperes / kwh) + costo en
-            la moneda elegida como segunda línea (azul punteada). */}
         {rangeSnapshots.length >= 1 && (
           <div className="mt-6 border-t pt-4">
             <p className="label-mono mb-1">
-              {metric === "amperes" ? t("current") : t("consumption")} ·{" "}
+              {t("consumption")} · kWh ·{" "}
               {rangeLabel}
             </p>
             <DeviceEnergyChart
               data={rangeSnapshots}
-              metric={metric}
               windowStartMs={rangeStartMs}
               windowEndMs={nowMs}
               outages={outages}
-            />
-          </div>
-        )}
-
-        {(todayKwh != null || rangeKwh != null) && (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 border-t pt-4">
-            <Stat
-              label={t("consumptionToday")}
-              value={formatKwh(todayKwh)}
-              hint={
-                todayKwh != null
-                  ? (formatCost(todayKwh * tariff) ?? undefined)
-                  : undefined
-              }
-            />
-            <Stat
-              label={t("consumptionLast", { range: rangeLabel })}
-              value={formatKwh(rangeKwh)}
-              hint={
-                rangeKwh != null
-                  ? (formatCost(rangeKwh * tariff) ?? undefined)
-                  : undefined
-              }
             />
           </div>
         )}
