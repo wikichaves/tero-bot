@@ -1083,6 +1083,7 @@
       "workaroundBefore": "add your UID to the env vars as"
     },
     "homeCard": {
+      "unassigned": "Unassigned",
       "title": "Home: {name}",
       "deviceCount": "{count, plural, one {# device} other {# devices}}.",
       "assignedTo": "Assigned to:",
