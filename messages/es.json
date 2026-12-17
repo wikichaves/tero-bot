@@ -1,4 +1,13 @@
 {
+  "noAccess": { "message": "Tu cuenta no tiene acceso al panel.", "signOut": "Cerrar sesión" },
+  "roleLabels": {
+    "admin": "Administrador",
+    "gestor": "Gestor",
+    "mantenimiento": "Personal",
+    "agency": "Inmobiliaria",
+    "proveedor": "Proveedor",
+    "guest": "Huésped"
+  },
   "camerasPage": {
     "title": "Cámaras",
     "description": "Accesos operativos por propiedad. Preparado para video o snapshots cuando una cámara los permita.",
@@ -688,6 +697,7 @@
       "agencyPassword": " (mínimo 12 caracteres)",
       "propertiesHint": "Las propiedades que este usuario puede ver y manejar.",
       "propertiesAdmin": "Admin tiene acceso global a TODAS las propiedades.",
+      "supplierHint": "Conserva su cuenta y las alertas de corte asignadas. Pierde acceso al panel, Telegram y notificaciones push. Elegí al menos una casa.",
       "roleSelfHint": "No podés cambiar tu propio rol.",
       "telegramChatId": "Telegram chat_id (opcional)",
       "telegramChatIdHint": "Para el bot de operación. La persona le manda /start a @tero_ops_bot y el bot le devuelve este número; pegalo acá para autorizarla. Vacío = sin Telegram."

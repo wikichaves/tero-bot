@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { createUser } from "./actions";
-import { ALL_ROLES, ROLE_LABEL } from "@/lib/roles";
+import { ALL_ROLES } from "@/lib/roles";
 import { LOCALES, LOCALE_LABELS } from "@/i18n/locales";
 import type { Property } from "@/lib/types";
 
@@ -25,6 +25,7 @@ export function NewUserDialog({
 }: {
   allProperties: Pick<Property, "id" | "name" | "is_rental">[];
 }) {
+  const roleLabel = useTranslations("roleLabels");
   const t = useTranslations("usersPage");
   const tLang = useTranslations("lang");
   const [open, setOpen] = useState(false);
@@ -128,12 +129,10 @@ export function NewUserDialog({
                 }}
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
               >
-                {/* WIK-241/245: los labels salen de ROLE_LABEL
-                    (`gestor`→"Manager", `mantenimiento`→"Staff"); el value
-                    es el enum interno sin tocar. */}
+
                 {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
+                    {roleLabel(r)}
                   </option>
                 ))}
               </select>
