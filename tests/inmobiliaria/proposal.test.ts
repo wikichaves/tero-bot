@@ -88,24 +88,31 @@ test('neutral names can be disabled explicitly, never adding owner contact infor
   assert.equal(result.options[0].houses[0].name, 'Casa Bosque 1');
   assert.ok(result.options[0].houses.every(h => h.area.includes('Montoya')));
 });
-test('rendered PDF embeds every cover and shared photo without source links or internal finances', async () => {
-  const { options, request } = fixture();
-  const proposal = tenantProposal(options, { ...request, agency: 'Inmobiliaria María 🏡', phone: '+598 99 123 456' }, t);
-  const image = await sharp({ create: { width: 160, height: 90, channels: 3, background: '#aabbcc' } }).jpeg().toBuffer();
-  const assets = { rooms: new Map<string, Uint8Array[]>(), covers: new Map(proposal.options[0].houses.map(h => [h.propertyId, image])), surroundings: Array.from({ length: 6 }, () => image) };
-  const bytes = await renderProposalPdf(proposal, assets, t, 'es', new Date('2026-12-13T01:00:00Z'));
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  assert.equal(doc.getPageCount(), 2);
-  assert.equal(doc.getCreator(), '');
-  assert.equal(doc.getProducer(), '');
-  assert.equal(doc.getAuthor(), 'Inmobiliaria María ');
-  const images = doc.context.enumerateIndirectObjects().filter(([,o]) => o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype')) === PDFName.of('Image'));
-  assert.equal(images.length, 10);
-  assert.ok(doc.getPages().every(p => (p.node.Annots()?.size() ?? 0) === 0));
-  const parsed = await parsePdf(Buffer.from(bytes));
-  assert.ok(parsed.text.includes('3.840,00 USD'));
-  assert.ok(parsed.text.includes('Montoya'));
-  assert.ok(parsed.text.includes('12 dic 2026'));
-  assert.equal(parsed.text.split('Consultas por WhatsApp · Tel. +598 99 123 456').length - 1, doc.getPageCount());
-  for (const forbidden of ['Casa Bosque', 'Comisión', 'Neto propietarios', '595,20', '3244', 'tero.bot', 'supabase', 'http']) assert.ok(!parsed.text.includes(forbidden), forbidden);
-});
+for (const interiors of [false, true]) {
+  test(`rendered PDF embeds photos without source links or internal finances (interiors: ${interiors})`, async () => {
+    const { options, request } = fixture();
+    const proposal = tenantProposal(options, { ...request, agency: 'Inmobiliaria María 🏡', phone: '+598 99 123 456' }, t);
+    if (interiors) proposal.options[0].houses[0].propertyId = '3be4b8e8-eefb-4832-9aa1-9e0f769dd947';
+    const image = await sharp({ create: { width: 160, height: 90, channels: 3, background: '#aabbcc' } }).jpeg().toBuffer();
+    const assets = { rooms: new Map<string, Uint8Array[]>(), covers: new Map(proposal.options[0].houses.map(h => [h.propertyId, image])), surroundings: Array.from({ length: 6 }, () => image) };
+    if (interiors) {
+      assets.rooms.set(proposal.options[0].houses[0].propertyId, [image, image, image, image]);
+    }
+    const bytes = await renderProposalPdf(proposal, assets, t, 'es', new Date('2026-12-13T01:00:00Z'));
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    assert.equal(doc.getPageCount(), 2 + assets.rooms.size);
+    assert.equal(doc.getCreator(), '');
+    assert.equal(doc.getProducer(), '');
+    assert.equal(doc.getAuthor(), 'Inmobiliaria María ');
+    const images = doc.context.enumerateIndirectObjects().filter(([,o]) => o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype')) === PDFName.of('Image'));
+    assert.equal(images.length, 10 + 4 * assets.rooms.size);
+    assert.ok(doc.getPages().every(p => (p.node.Annots()?.size() ?? 0) === 0));
+    // Legacy PDF.js expects Uint8Array.slice() to copy rather than share memory like Buffer.slice().
+    const parsed = await parsePdf(bytes.slice() as Buffer);
+    assert.ok(parsed.text.includes('3.840,00 USD'));
+    assert.ok(parsed.text.includes('Montoya'));
+    assert.ok(parsed.text.includes('12 dic 2026'));
+    assert.equal(parsed.text.split('Consultas por WhatsApp · Tel. +598 99 123 456').length - 1, doc.getPageCount());
+    for (const forbidden of ['Casa Bosque', 'Comisión', 'Neto propietarios', '595,20', '3244', 'tero.bot', 'supabase', 'http']) assert.ok(!parsed.text.includes(forbidden), forbidden);
+  });
+}
