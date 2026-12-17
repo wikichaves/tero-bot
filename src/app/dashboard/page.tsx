@@ -51,7 +51,7 @@ type ReservationWithProperty = Reservation & {
 
 type DashboardProperty = { id: string; name: string; thumbnailVersion?: string };
 
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 5;
 
 type DashTask = Task & {
   property: { name: string } | null;
@@ -432,7 +432,7 @@ async function ReservationRow({
   const Icon = arrival ? LogIn : LogOut;
   const groupStr = await formatGuestGroup(row);
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[8rem_7rem_1fr_1.4fr_auto]">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
       <div className="text-sm font-medium tabular-nums">
         {dateStr}
         <AgendaTime key={time} id={row.id} arrival={arrival} time={time} />
@@ -485,7 +485,9 @@ async function ReservationRow({
           )}
         </Link>
       </div>
-      <ReservationRowActions reservation={row} />
+      <div className="lg:order-last">
+        <ReservationRowActions reservation={row} />
+      </div>
       <AgendaNote id={row.id} notes={row.notes} />
     </li>
   );

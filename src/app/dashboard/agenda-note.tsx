@@ -13,7 +13,7 @@ export function AgendaNote({ id, notes }: { id: string; notes: string | null }) 
   const [pending, start] = useTransition();
   const text = notes?.replace(/^Airbnb reservation: H[A-Z0-9]{6,12}$/, "");
   return (
-    <div className="col-span-full min-w-0 lg:col-start-4 lg:col-end-6">
+    <div className="col-span-full min-w-0 lg:col-span-1">
       {edit ? (
         <form className="grid gap-2" onSubmit={(event) => {
           event.preventDefault();
@@ -27,7 +27,7 @@ export function AgendaNote({ id, notes }: { id: string; notes: string | null }) 
           <textarea autoFocus name="note" rows={2} maxLength={2000} disabled={pending}
             defaultValue={text ?? ""} aria-label={t("internalNote")} placeholder={t("internalNote")}
             className="w-full rounded-md border bg-transparent p-2 text-sm" />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={pending} type="submit">{t("saveNote")}</Button>
             <Button size="sm" disabled={pending} type="button" variant="ghost"
               onClick={() => setEdit(null)}>{t("cancelNote")}</Button>
@@ -35,9 +35,9 @@ export function AgendaNote({ id, notes }: { id: string; notes: string | null }) 
         </form>
       ) : (
         <button type="button" onClick={() => setEdit({ previous: notes })}
-          className="flex items-start gap-2 text-left text-xs text-muted-foreground hover:text-foreground">
+          className="flex max-w-full items-start gap-2 text-left text-xs text-muted-foreground hover:text-foreground">
           <StickyNote className="size-4 shrink-0" aria-hidden />
-          <span className="line-clamp-2 whitespace-pre-wrap break-all">{text || t("addNote")}</span>
+          <span className="line-clamp-3 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text || t("addNote")}</span>
         </button>
       )}
     </div>
