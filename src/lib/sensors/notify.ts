@@ -1,3 +1,4 @@
+import { coversAdmin, batchCovered } from "./alarm-routing";
 import { supplierRecipients } from "./supplier";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -231,6 +232,10 @@ function pushForEvent(ev: EvaluatedEvent): PushPayload {
  * Devuelve `true` si al menos un destinatario recibió el mensaje OK.
  */
 export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
+  return routeEvent(ev);
+}
+
+async function routeEvent(ev: EvaluatedEvent, batch?: {adminAccepted: boolean}): Promise<boolean> {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const apiKey = process.env.KAPSO_API_KEY;
   // WIK-321: antes esto hacía un early-return y se saltaba TODA la
@@ -249,6 +254,7 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
     id: string;
     full_name: string | null;
     whatsapp: string | null;
+    telegram_chat_id: number | null;
     role: string;
     language: string | null;
   };
@@ -256,7 +262,7 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
   // WIK-275: destinatarios asignados explícitamente a la regla.
   const { data: assignedRows, error: assignedErr } = await admin
     .from("alarm_rule_recipients")
-    .select("profile:profiles(id, full_name, whatsapp, role, language)")
+    .select("profile:profiles(id, full_name, whatsapp, role, language, telegram_chat_id)")
     .eq("rule_id", ev.rule.id);
   if (assignedErr) {
     console.warn(
@@ -275,7 +281,7 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
   if (recipients.length === 0) {
     const { data: fallback, error } = await admin
       .from("profiles")
-      .select("id, full_name, whatsapp, role, language")
+      .select("id, full_name, whatsapp, role, language, telegram_chat_id")
       .in("role", ["admin", "gestor"])
       .not("whatsapp", "is", null);
     if (error) {
@@ -302,7 +308,7 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
 
   // WIK-311: push a la PWA de cada destinatario (independiente de WhatsApp —
   // va a todos los profiles asignados, tengan o no `whatsapp`). Best-effort.
-  try {
+  if (!batch) try {
     await sendPushToProfiles(
       recipients.filter(r => r.role !== "proveedor").map((r) => r.id),
       pushForEvent(ev),
@@ -311,111 +317,14 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
     console.warn(`[notifyAlarmEvent] push failed: ${(e as Error).message}`);
   }
 
-  // WIK-321: Telegram como canal de primera clase para las alarmas.
-  //
-  // Motivo: WhatsApp depende de que la WABA tenga la facturación de Meta
-  // configurada. Con ese bloqueo activo ("Business eligibility payment
-  // issue"), TODOS los envíos salientes fallan y las alarmas no llegan.
-  // Telegram no tiene ventana de 24h, ni templates que aprobar, ni
-  // facturación — así que sirve de canal garantizado y de respaldo
-  // permanente aunque WhatsApp vuelva a funcionar.
-  //
-  // Va al chat admin (TELEGRAM_ADMIN_CHAT_ID), igual que los alerts de cron.
-  // Best-effort: nunca rompe el flujo de WhatsApp/push.
-  let telegramSent = false;
-  try {
-    const chatId = getAdminChatId();
-    if (chatId) {
-      const p = pushForEvent(ev);
-      const res = await sendTelegramMessage({
-        chatId,
-        text:
-          `<b>${escapeHtml(p.title)}</b>\n\n${escapeHtml(p.body)}\n\n` +
-          `<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`,
-        parseMode: "HTML",
-        disableWebPagePreview: true,
-        token: getOpsBotToken(),
-      });
-      telegramSent = res != null;
-      if (telegramSent) {
-        console.log(
-          `[notifyAlarmEvent] telegram sent rule=${ev.rule.id} kind=${ev.kind}`,
-        );
-      }
-    }
-  } catch (e) {
-    console.warn(`[notifyAlarmEvent] telegram failed: ${(e as Error).message}`);
-  }
-
-  // WIK-285: además del chat admin, mandamos la alarma por el bot de OPS
-  // (@tero_ops_bot) a cada admin/gestor con telegram_chat_id registrado.
-  // Así Agus/Mónica reciben las alarmas en Telegram sin depender de
-  // WhatsApp ni de un único chat admin. Best-effort.
-  try {
-    const opsToken = getOpsBotToken();
-    if (opsToken) {
-      const p = pushForEvent(ev);
-      const text =
-        `<b>${escapeHtml(p.title)}</b>\n\n${escapeHtml(p.body)}\n\n` +
-        `<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`;
-      const { data: opsRows } = await admin
-        .from("profiles")
-        .select("telegram_chat_id")
-        .in("role", ["admin", "gestor"])
-        .not("telegram_chat_id", "is", null);
-      const chatIds = Array.from(
-        new Set(
-          (opsRows ?? [])
-            .map((r) => (r as { telegram_chat_id: number | null }).telegram_chat_id)
-            .filter((v): v is number => typeof v === "number"),
-        ),
-      );
-      for (const cid of chatIds) {
-        const res = await sendTelegramMessage({
-          token: opsToken,
-          chatId: cid,
-          text,
-          parseMode: "HTML",
-          disableWebPagePreview: true,
-        });
-        if (res != null) {
-          telegramSent = true;
-        }
-      }
-      if (chatIds.length > 0) {
-        console.log(
-          `[notifyAlarmEvent] ops-bot telegram sent to ${chatIds.length} recipient(s) rule=${ev.rule.id} kind=${ev.kind}`,
-        );
-      }
-    }
-  } catch (e) {
-    console.warn(`[notifyAlarmEvent] ops-bot telegram failed: ${(e as Error).message}`);
-  }
-
-  // Solo a los que tengan whatsapp configurado.
-  recipients = recipients.filter((r) => r.whatsapp);
-  // WIK-321: sin destinatarios de WhatsApp (o sin config) igual dimos aviso
-  // por push + Telegram, así que devolvemos `telegramSent` en vez de false —
-  // un `false` acá haría que el evento se reintente como si nadie se hubiera
-  // enterado.
-  if (!whatsappConfigured || recipients.length === 0) {
-    if (recipients.length === 0) {
-      console.log("[notifyAlarmEvent] no recipients with whatsapp configured");
-    }
-    if (telegramSent && ev.kind === "fired") {
-      await admin
-        .from("alarm_events")
-        .update({ notified_via_whatsapp: true })
-        .eq("id", ev.event_id);
-    }
-    return telegramSent;
-  }
-
+  const adminChat = getAdminChatId();
+  let adminAccepted = false;
+  if (!whatsappConfigured) recipients = [];
   const text = buildMessage(ev);
   let anySent = false;
 
   for (const r of recipients) {
-    if (!r.whatsapp) continue;
+    if (!r.whatsapp || !phoneNumberId) continue;
     try {
       const { id: conversationId } = await upsertConversation({
         phone_number: r.whatsapp,
@@ -489,6 +398,10 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
           status: messageId ? "accepted" : "sent",
         });
         anySent = true;
+        if (coversAdmin(adminChat, r.telegram_chat_id, messageId)) {
+          adminAccepted = true;
+          if (batch) batch.adminAccepted = true;
+        }
         console.log(
           `[notifyAlarmEvent] sent rule=${ev.rule.id} device=${ev.device.property_device_id} tpl=${tpl.name}`,
         );
@@ -514,44 +427,95 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
     }
   }
 
-  // Marcar el event como notificado si al menos un canal funcionó (WIK-321:
-  // Telegram cuenta — el operador se enteró aunque WhatsApp esté bloqueado).
-  if ((anySent || telegramSent) && ev.kind === "fired") {
+  if (anySent && ev.kind === "fired") {
     await admin
       .from("alarm_events")
       .update({ notified_via_whatsapp: true })
       .eq("id", ev.event_id);
   }
 
+  if (batch) return anySent;
+  let telegramSent = false;
+  let adminTelegramSent = false;
+  try {
+    const chatId = getAdminChatId();
+    if (chatId && !adminAccepted) {
+      const p = pushForEvent(ev);
+      const res = await sendTelegramMessage({
+        chatId,
+        text:
+          `<b>${escapeHtml(p.title)}</b>\n\n${escapeHtml(p.body)}\n\n` +
+          `<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`,
+        parseMode: "HTML",
+        disableWebPagePreview: true,
+        token: getOpsBotToken(),
+      });
+      adminTelegramSent = telegramSent = res != null;
+      if (telegramSent) {
+        console.log(
+          `[notifyAlarmEvent] telegram sent rule=${ev.rule.id} kind=${ev.kind}`,
+        );
+      }
+    }
+  } catch (e) {
+    console.warn(`[notifyAlarmEvent] telegram failed: ${(e as Error).message}`);
+  }
+
+  // WIK-285: además del chat admin, mandamos la alarma por el bot de OPS
+  // (@tero_ops_bot) a cada admin/gestor con telegram_chat_id registrado.
+  // Así Agus/Mónica reciben las alarmas en Telegram sin depender de
+  // WhatsApp ni de un único chat admin. Best-effort.
+  try {
+    const opsToken = getOpsBotToken();
+    if (opsToken) {
+      const p = pushForEvent(ev);
+      const text =
+        `<b>${escapeHtml(p.title)}</b>\n\n${escapeHtml(p.body)}\n\n` +
+        `<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`;
+      const { data: opsRows } = await admin
+        .from("profiles")
+        .select("telegram_chat_id")
+        .in("role", ["admin", "gestor"])
+        .not("telegram_chat_id", "is", null);
+      const chatIds = Array.from(
+        new Set(
+          (opsRows ?? [])
+            .map((r) => (r as { telegram_chat_id: number | null }).telegram_chat_id)
+            .filter((v): v is number => typeof v === "number"),
+        ),
+      );
+      for (const cid of chatIds) {
+        if (cid === adminChat && (adminAccepted || adminTelegramSent)) continue;
+        const res = await sendTelegramMessage({
+          token: opsToken,
+          chatId: cid,
+          text,
+          parseMode: "HTML",
+          disableWebPagePreview: true,
+        });
+        if (res != null) {
+          telegramSent = true;
+        }
+      }
+      if (chatIds.length > 0) {
+        console.log(
+          `[notifyAlarmEvent] ops-bot telegram sent to ${chatIds.length} recipient(s) rule=${ev.rule.id} kind=${ev.kind}`,
+        );
+      }
+    }
+  } catch (e) {
+    console.warn(`[notifyAlarmEvent] ops-bot telegram failed: ${(e as Error).message}`);
+  }
+
+  // Legacy delivery flag also gates restoration notices for Telegram-only outages.
+  if (!anySent && telegramSent && ev.kind === "fired") {
+    await admin.from("alarm_events").update({notified_via_whatsapp:true}).eq("id", ev.event_id);
+  }
   return anySent || telegramSent;
 }
 
 
-/**
- * WIK-322: notificación AGRUPADA de alarmas.
- *
- * Problema: el cron de snapshots evalúa todos los sensores en un mismo run.
- * Si varios cruzan el umbral a la vez (típico: madrugada fría, corte de luz
- * que afecta 4 casas), se disparaban N eventos y se mandaba 1 notificación
- * por cada uno → 7 mensajes seguidos al mismo destinatario en el mismo
- * minuto. Ruido.
- *
- * Solución: agrupar los eventos de un run y mandar UN solo mensaje por canal
- * de texto libre (Telegram admin + ops-bot, push). Para 1 solo evento el
- * mensaje es idéntico al de antes (no hay regresión visual).
- *
- * WhatsApp queda por-evento (usa templates UTILITY con variables fijas; no
- * hay template "resumen"). Pero: (a) hoy WhatsApp está bloqueado por billing,
- * y (b) el ruido real lo generaban Telegram/push, que son los canales vivos.
- * Igual, para no reintroducir el spam por WhatsApp, si hay >1 evento fired
- * mandamos UN solo template "resumen" al primer canal disponible... no: no
- * existe ese template. Mantenemos WhatsApp por-evento SOLO cuando hay 1
- * evento; con múltiples, WhatsApp manda el batch como texto (entra si la
- * ventana 24h está abierta) para no disparar N templates. Ver nota abajo.
- *
- * Best-effort: nunca tira. Marca notified_via_whatsapp=true en los eventos
- * fired si algún canal funcionó.
- */
+/** WhatsApp uses one authorized template per event. Keep push and ops summaries grouped. */
 export async function notifyAlarmEventsBatch(
   events: EvaluatedEvent[],
 ): Promise<boolean> {
@@ -621,22 +585,31 @@ export async function notifyAlarmEventsBatch(
     console.warn(`[notifyAlarmEventsBatch] push failed: ${(e as Error).message}`);
   }
 
+  const adminChat = getAdminChatId();
+  const results = await Promise.all(events.map(async event => {
+    const state = {adminAccepted: false};
+    const sent = await routeEvent(event, state).catch(() => false);
+    return {sent, ...state};
+  }));
+  const adminCovered = batchCovered(results);
+
   // Telegram admin + ops-bot: UN mensaje HTML con todas las líneas.
   const htmlBody =
     `<b>🏠 ${escapeHtml(title)}</b>\n\n` +
     bodyLines.map((l) => escapeHtml(l)).join("\n") +
     `\n\n<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`;
   let telegramSent = false;
+  let adminTelegramSent = false;
   try {
     const chatId = getAdminChatId();
-    if (chatId) {
+    if (chatId && !adminCovered) {
       const res = await sendTelegramMessage({
         chatId,
         text: htmlBody,
         parseMode: "HTML",
         disableWebPagePreview: true,
       });
-      telegramSent = res != null;
+      adminTelegramSent = telegramSent = res != null;
     }
   } catch (e) {
     console.warn(`[notifyAlarmEventsBatch] telegram admin failed: ${(e as Error).message}`);
@@ -657,6 +630,7 @@ export async function notifyAlarmEventsBatch(
         ),
       );
       for (const cid of chatIds) {
+        if (cid === adminChat && (adminCovered || adminTelegramSent)) continue;
         const res = await sendTelegramMessage({
           token: opsToken,
           chatId: cid,
@@ -671,22 +645,9 @@ export async function notifyAlarmEventsBatch(
     console.warn(`[notifyAlarmEventsBatch] ops-bot telegram failed: ${(e as Error).message}`);
   }
 
-  // WhatsApp: para no re-spamear N templates, con batch NO mandamos WhatsApp
-  // por-evento. El canal está bloqueado por billing hoy y el valor del batch
-  // está en Telegram/push. Cuando WhatsApp vuelva, se puede sumar un template
-  // "resumen" (fuera de scope acá). Igual marcamos los fired como notificados
-  // si algún canal de texto libre funcionó.
   if (telegramSent) {
-    const firedIds = fired.map((e) => e.event_id);
-    if (firedIds.length > 0) {
-      await admin
-        .from("alarm_events")
-        .update({ notified_via_whatsapp: true })
-        .in("id", firedIds);
-    }
+    const ids = events.filter((ev,i) => ev.kind === "fired" && !results[i].sent).map(ev => ev.event_id);
+    if (ids.length) await admin.from("alarm_events").update({notified_via_whatsapp:true}).in("id", ids);
   }
-  console.log(
-    `[notifyAlarmEventsBatch] ${events.length} eventos agrupados (fired=${fired.length} resolved=${resolved.length}) telegramSent=${telegramSent}`,
-  );
-  return telegramSent;
+  return telegramSent || results.some(result => result.sent);
 }
