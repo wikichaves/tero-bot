@@ -43,10 +43,12 @@ Run `npm run dev` and open [https://terobot.localhost](https://terobot.localhost
 
 To run Next.js directly without the proxy, use `PORTLESS=0 npm run dev`.
 
-## Source-Available (Build in Public)
+## Checks
 
-I deeply believe in context engineering and learning in public. tero.bot is the actual operational engine running my properties. I am opening the source code for transparency, to share my system design logic, and to accelerate collective learning.
+Run `npm test` for the local TypeScript and JavaScript suites. Run `npm run lint` and `npm run build` before publishing. SQL integration tests under `tests/sql` require a disposable database; never run them against production.
 
-However, please note: this is a personal production tool, not a community-maintained open-source project. It is provided "as is" for educational and portfolio purposes. I do not provide third-party support, and I am not actively reviewing or accepting Pull Requests. Feel free to explore the code, fork it, and use the concepts to build your own systems!
+## Open source
 
-**License & scope.** The code is published under the [MIT License](./LICENSE) — use, fork, and adapt freely. The "source-available" framing above is a social contract about expectations (no support, no PR queue), not a restriction on what you can do with the code. Secrets, env vars, and provider credentials are obviously not included — only the operational logic.
+tero.bot is open source under the [MIT License](./LICENSE). You can use, modify, fork, and self-host it. I use it to manage my own properties and share the implementation so others can learn from it. I don't offer third-party support or actively review external pull requests.
+
+Use your own provider accounts and credentials. Keep local configuration, guest data, access codes and private logs out of commits and public issues.

@@ -159,8 +159,8 @@ export async function sendTelegramMessage(opts: {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      const errText = await res.text();
-      console.error(`[telegram] sendMessage ${res.status}: ${errText}`);
+      await res.text();
+      console.error(`[telegram] sendMessage failed (${res.status})`);
       return null;
     }
     const json = (await res.json()) as {
@@ -168,8 +168,8 @@ export async function sendTelegramMessage(opts: {
       result?: { message_id: number };
     };
     return json.result ? { messageId: json.result.message_id } : null;
-  } catch (e) {
-    console.error("[telegram] sendMessage exception", e);
+  } catch {
+    console.error("[telegram] sendMessage exception");
     return null;
   }
 }
@@ -206,8 +206,8 @@ export async function sendTelegramPhoto(opts: {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      const errText = await res.text();
-      console.error(`[telegram] sendPhoto ${res.status}: ${errText}`);
+      await res.text();
+      console.error(`[telegram] sendPhoto failed (${res.status})`);
       return null;
     }
     const json = (await res.json()) as {
@@ -215,8 +215,8 @@ export async function sendTelegramPhoto(opts: {
       result?: { message_id: number };
     };
     return json.result ? { messageId: json.result.message_id } : null;
-  } catch (e) {
-    console.error("[telegram] sendPhoto exception", e);
+  } catch {
+    console.error("[telegram] sendPhoto exception");
     return null;
   }
 }

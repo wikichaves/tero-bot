@@ -1,3 +1,4 @@
+import { isPrivateSender } from "@/lib/telegram/admin-chat";
 import { NextRequest, NextResponse } from "next/server";
 import {
   answerCallbackQuery,
@@ -34,7 +35,7 @@ import {
  *   2. Generar TELEGRAM_WEBHOOK_SECRET (openssl rand -hex 32).
  *   3. Registrar webhook:
  *      curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://tero.bot/api/telegram&secret_token=<SECRET>"
- *   4. Mandarle un mensaje al bot → ver logs de Vercel para tu chat_id.
+ *   4. Mandarle un mensaje al bot → leer tu chat_id en la respuesta privada.
  *   5. Setear TELEGRAM_ADMIN_CHAT_ID con ese número.
  *
  * Telegram retry policy: si devolvemos 5xx, reintenta hasta 5 min después.
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
   if (update.callback_query) {
     const cb = update.callback_query;
     const adminId = getAdminChatId();
-    if (!adminId || cb.from.id !== adminId) {
+    if (!adminId || cb.from.id !== adminId || !isPrivateSender(cb.message?.chat, cb.from.id)) {
       // Authz check para callbacks: solo admin. Si no es, ack pero no
       // hacemos nada (no le filtramos info).
       await answerCallbackQuery({
@@ -102,13 +103,13 @@ export async function POST(req: NextRequest) {
           inlineKeyboard: result.nextKeyboard ?? [],
         });
       }
-    } catch (err) {
-      console.error("[telegram] callback error", err);
+    } catch {
+      console.error("[telegram] callback error");
       if (cb.message) {
         await editTelegramMessage({
           chatId: cb.message.chat.id,
           messageId: cb.message.message_id,
-          text: `❌ Error procesando callback: <code>${escapeHtml((err as Error).message)}</code>`,
+          text: "❌ No se pudo procesar la acción.",
           parseMode: "HTML",
           inlineKeyboard: [],
         });
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
   }
 
   const msg = update.message ?? update.edited_message;
-  if (!msg) {
+  if (!msg || !isPrivateSender(msg.chat, msg.from?.id)) {
     // Otros tipos de updates (edited_channel_post, etc.) — ignoramos.
     return NextResponse.json({ ok: true });
   }
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
   const adminId = getAdminChatId();
   if (!adminId) {
     console.error(
-      "[telegram] TELEGRAM_ADMIN_CHAT_ID not set — el bot solo loguea tu chat_id",
+      "[telegram] TELEGRAM_ADMIN_CHAT_ID not set — bootstrap mode",
     );
     // Bootstrap mode: si todavía no configuramos el admin chat_id,
     // respondemos diciendo cuál es tu chat_id para que vos lo copies
@@ -146,10 +147,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
   const fromId = msg.from?.id;
+  // The admin bot is private: require both the configured sender and a DM.
+  // Checking only `fromId` would allow an admin's group messages to trigger
+  // commands and expose command output to that group.
   if (fromId !== adminId) {
-    console.warn(
-      `[telegram] unauthorized from=${fromId} expected=${adminId}`,
-    );
+    console.warn("[telegram] unauthorized update");
     // Le decimos a la persona cuál es su chat_id pero no procesamos
     // su comando. Útil si vos te mandás un mensaje desde otra cuenta
     // por accidente.
@@ -192,13 +194,11 @@ export async function POST(req: NextRequest) {
       disableWebPagePreview: true,
       replyToMessageId: msg.message_id,
     });
-  } catch (err) {
-    console.error("[telegram] command error", err);
+  } catch {
+    console.error("[telegram] command error");
     await sendTelegramMessage({
       chatId: msg.chat.id,
-      text:
-        `❌ Error procesando el comando: <code>` +
-        `${escapeHtml((err as Error).message)}</code>`,
+      text: "❌ No se pudo procesar el comando.",
       parseMode: "HTML",
     });
   }

@@ -464,7 +464,7 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
               lastErr = tplErr;
               if (attempt < 2) {
                 console.warn(
-                  `[notifyAlarmEvent] template ${tpl.name} failed to=${r.whatsapp} (attempt ${attempt}/2): ${(tplErr as Error).message}. Reintentando.`,
+                  `[notifyAlarmEvent] template ${tpl.name} failed (attempt ${attempt}/2). Reintentando.`,
                 );
                 await new Promise((r) => setTimeout(r, 800));
               }
@@ -490,13 +490,10 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
         });
         anySent = true;
         console.log(
-          `[notifyAlarmEvent] sent rule=${ev.rule.id} device=${ev.device.property_device_id} to=${r.whatsapp} tpl=${tpl.name}`,
+          `[notifyAlarmEvent] sent rule=${ev.rule.id} device=${ev.device.property_device_id} tpl=${tpl.name}`,
         );
-      } catch (sendErr) {
-        const reason = (sendErr as Error).message;
-        console.warn(
-          `[notifyAlarmEvent] send failed to=${r.whatsapp}: ${reason}`,
-        );
+      } catch {
+        console.warn(`[notifyAlarmEvent] send failed rule=${ev.rule.id}`);
         try {
           await persistMessage({
             conversation_id: conversationId,

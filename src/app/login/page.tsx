@@ -42,7 +42,7 @@ export default async function LoginPage() {
             </CardContent>
           </Card>
           {/* WIK-269: aclarar que tero.bot es software privado (sin signup
-              público) y source-available / self-hosteable. */}
+              público) y open source / self-hosteable. */}
           <p className="text-center text-xs text-balance text-muted-foreground">
             {t("privateNote")} {t("selfHostNote")}{" "}
             <a

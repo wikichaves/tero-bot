@@ -29,7 +29,6 @@ export function ServiceWorkerRegister() {
     if (!("serviceWorker" in navigator)) return;
 
     let reg: ServiceWorkerRegistration | null = null;
-    let refreshing = false;
     let updateInterval: number | undefined;
 
     // Pasamos la VAPID key como query para que el SW pueda re-suscribir en
@@ -93,21 +92,6 @@ export function ServiceWorkerRegister() {
         });
     }, 0);
 
-    // Cuando el SW nuevo toma control (tras skipWaiting), recargamos una
-    // sola vez para evitar servir una mezcla de builds. Solo si el usuario
-    // ya aceptó el reload (controllerchange dispara tras su click) o si el
-    // browser cambió el controller por su cuenta.
-    const onControllerChange = () => {
-      if (refreshing) return;
-      refreshing = true;
-      // No forzamos: el toast ya ofrece el reload manual. Este guard evita
-      // loops si en el futuro se agrega reload automático.
-    };
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      onControllerChange,
-    );
-
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         reg?.update().catch(() => {});
@@ -118,10 +102,6 @@ export function ServiceWorkerRegister() {
     return () => {
       window.clearTimeout(id);
       if (updateInterval) window.clearInterval(updateInterval);
-      navigator.serviceWorker.removeEventListener(
-        "controllerchange",
-        onControllerChange,
-      );
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

@@ -4,6 +4,7 @@ import { syncAirbnb, type SyncResult } from "@/lib/airbnb/sync";
 import { runSyncRooms, type SyncRoomsResult } from "@/lib/tuya/sync-rooms";
 import { logCronSnapshot } from "@/lib/util/cron-log";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 import { isTransientError, withRetry } from "@/lib/util/concurrent";
 
 export const maxDuration = 60;
@@ -24,14 +25,8 @@ type SyncFailure = {
  * Protegido por CRON_SECRET (Bearer automático de Vercel).
  */
 export const GET = withCronAlerts("sync", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json(
-      { error: "Unauthorized" },
-      { status: 401 },
-    );
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const bosqueOnly = new URL(request.url).searchParams.get("scope") === "bosque";
   const startedAt = Date.now();

@@ -7,6 +7,7 @@ import { monitorBreakers } from "@/lib/energy/breaker-monitor";
 import { NextResponse } from "next/server";
 import { evaluatePowerOutages } from "@/lib/sensors/power-outage";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 export const maxDuration = 60;
 
@@ -20,11 +21,8 @@ export const maxDuration = 60;
  * (logCronSnapshot no aplica — su shape es por-device para snapshots T/H).
  */
 export const GET = withCronAlerts("power-outage", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const start = Date.now();
   try {

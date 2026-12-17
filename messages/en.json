@@ -435,7 +435,7 @@
       "credentials": "Invalid credentials."
     },
     "privateNote": "tero.bot is a private operational engine, not a public SaaS — there is no open signup.",
-    "selfHostNote": "The codebase is source-available — you can download, fork, and self-host your own instance.",
+    "selfHostNote": "The code is open source under the MIT License — you can download, fork, and self-host your own instance.",
     "viewCode": "View the code on GitHub →",
     "recovery": {
       "forgot": "Forgot password",

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findDueAlarms } from "@/lib/alarm-reminders/find-due";
 import { sendAlarmReminder } from "@/lib/alarm-reminders/send";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 /**
  * Cron `/api/cron/alarm-reminders` — corre cada 15 minutos en Vercel Pro
@@ -20,11 +21,8 @@ import { withCronAlerts } from "@/lib/util/cron-alert";
  * estuvo caído por horas).
  */
 export const GET = withCronAlerts("alarm-reminders", async (req: NextRequest) => {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(req, "unauthorized");
+  if (unauthorized) return unauthorized;
 
   const nowMs = Date.now();
   const WINDOW_MS = 10 * 60 * 1000; // ±10 min

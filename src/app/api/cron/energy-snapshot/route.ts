@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { snapshotAllDevices } from "@/lib/tuya/snapshots";
 import { logCronSnapshot } from "@/lib/util/cron-log";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 export const maxDuration = 60;
 
@@ -17,11 +18,8 @@ export const maxDuration = 60;
  * qué device falló.
  */
 export const GET = withCronAlerts("energy-snapshot", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const start = Date.now();
   try {

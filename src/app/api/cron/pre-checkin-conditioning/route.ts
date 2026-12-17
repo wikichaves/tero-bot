@@ -8,6 +8,7 @@ import {
   sendPreCheckinUpdate,
 } from "@/lib/pre-checkin/send-alert";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 /**
  * Cron `/api/cron/pre-checkin-conditioning` — corre cada 15min en Vercel
@@ -35,11 +36,8 @@ import { withCronAlerts } from "@/lib/util/cron-alert";
  * Bearer-protected con CRON_SECRET, mismo patrón que los otros crons.
  */
 export const GET = withCronAlerts("pre-checkin-conditioning", async (req: NextRequest) => {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(req, "unauthorized");
+  if (unauthorized) return unauthorized;
 
   const nowMs = Date.now();
 
