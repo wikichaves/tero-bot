@@ -2,9 +2,9 @@ import Link from "next/link";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
-  BadgeCheck,
+  LogIn,
   CheckCircle2,
-  Clock,
+  LogOut,
   MapPin,
   Users,
 } from "lucide-react";
@@ -375,8 +375,16 @@ async function NextStaysCard({
   nextStaysByProperty: Map<string, NextStay>;
 }) {
   const t = await getTranslations("dashboard");
-  const propertiesWithNextStay = properties.filter((property) =>
-    nextStaysByProperty.has(property.id),
+  const agenda = properties.flatMap((property) => {
+    const stay = nextStaysByProperty.get(property.id);
+    if (!stay) return [];
+    const { reservation, dateField } = stay;
+    const time = dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time;
+    return [{ property, stay, date: reservation[dateField], time }];
+  }).sort((a, b) =>
+    a.date.localeCompare(b.date) ||
+    (a.time || "99:99").localeCompare(b.time || "99:99") ||
+    Number(a.stay.dateField === "check_in") - Number(b.stay.dateField === "check_in")
   );
   return (
     <Card>
@@ -385,39 +393,17 @@ async function NextStaysCard({
         <CardDescription>{t("nextStaysDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
-        {propertiesWithNextStay.length === 0 ? (
+        {agenda.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("noUpcomingStays")}
           </p>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            {propertiesWithNextStay.map((property) => {
-              const nextStay = nextStaysByProperty.get(property.id)!;
-              return (
-                <div key={property.id} className="min-w-0">
-                  <div className="mb-3 flex items-center gap-2 border-b pb-2">
-                    <PropertyThumb
-                      propertyId={property.id}
-                      size="xs"
-                      alt={property.name}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                      {property.name}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {nextStay.dateField === "check_in"
-                        ? t("checkInLabel")
-                        : t("checkOutLabel")}
-                    </span>
-                  </div>
-                  <ReservationRow
-                    row={nextStay.reservation}
-                    dateField={nextStay.dateField}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <ul className="divide-y">
+            {agenda.map(({ property, stay, time }) => (
+              <ReservationRow key={property.id} property={property} row={stay.reservation}
+                dateField={stay.dateField} time={time} />
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>
@@ -425,77 +411,73 @@ async function NextStaysCard({
 }
 
 async function ReservationRow({
+  property,
+  time,
   row,
   dateField,
 }: {
+  property: DashboardProperty;
+  time: Reservation["check_in_time"] | Reservation["check_out_time"];
   row: ReservationWithProperty;
   dateField: "check_in" | "check_out";
 }) {
   const t = await getTranslations("dashboard");
-  const tSources = await getTranslations("reservations.sources");
   const locale = await getLocale();
   const dateStr = formatDayShortDate(parseISO(row[dateField]), locale);
-  const timeStr =
-    dateField === "check_in" ? row.check_in_time : row.check_out_time;
+  const arrival = dateField === "check_in";
+  const Icon = arrival ? LogIn : LogOut;
   const groupStr = await formatGuestGroup(row);
   return (
-    <div className="flex items-start gap-3">
-      {row.guest_photo_url ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          src={row.guest_photo_url}
-          alt={row.guest_name ?? t("guest")}
-          className="h-12 w-12 shrink-0 rounded-full border object-cover"
-          loading="lazy"
-        />
-      ) : (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground">
-          {row.guest_name?.[0]?.toUpperCase() ?? "?"}
-        </div>
-      )}
-      <Link
-        href={`/dashboard/reservations/${row.id}`}
-        className="min-w-0 flex-1 hover:underline"
-      >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-medium">{row.guest_name ?? "—"}</span>
-          {row.guest_identity_verified && (
-            <span
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-              title={t("verifiedTooltip")}
-            >
-              <BadgeCheck className="h-3.5 w-3.5 text-status-ok" />
-              {t("verifiedLabel")}
-            </span>
+    <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[8rem_7rem_1fr_1.4fr_auto]">
+      <div className="text-sm font-medium tabular-nums">
+        {dateStr}
+        {time && <span className="ml-2 text-muted-foreground lg:ml-0 lg:block">{time.slice(0, 5)}</span>}
+      </div>
+      <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
+        ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+        : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>
+        <Icon className="size-4" aria-hidden />
+        {arrival ? t("checkInLabel") : t("checkOutLabel")}
+      </span>
+      <div className="col-span-2 flex min-w-0 items-center gap-2 text-sm font-medium lg:col-span-1">
+        <PropertyThumb propertyId={property.id} size="xs" alt="" />
+        <span className="truncate">{property.name}</span>
+      </div>
+      <div className="flex min-w-0 items-center gap-3">
+        {row.guest_photo_url ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={row.guest_photo_url}
+            alt={row.guest_name ?? t("guest")}
+            className="size-10 shrink-0 rounded-full border object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground">
+            {row.guest_name?.[0]?.toUpperCase() ?? "?"}
+          </div>
+        )}
+        <Link
+          href={`/dashboard/reservations/${row.id}`}
+          className="min-w-0 flex-1 hover:underline"
+        >
+          <span className="block truncate text-sm font-medium">{row.guest_name ?? "—"}</span>
+          {row.guest_location && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5" aria-hidden />
+              {row.guest_location}
+            </div>
           )}
-          {/* WIK-168: el tag de source antes mostraba el valor raw
-              ("airbnb"). Ahora pasa por el namespace de traducciones
-              que lo capitaliza apropiadamente ("Airbnb", "Booking",
-              "Manual"). */}
-          <Badge variant="secondary" className="text-xs">
-            {tSources(row.source)}
-          </Badge>
-        </div>
-        {row.guest_location && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5" aria-hidden />
-            {row.guest_location}
-          </div>
-        )}
-        {groupStr && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Users className="h-3.5 w-3.5" aria-hidden />
-            {groupStr}
-          </div>
-        )}
-        <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3.5 w-3.5" aria-hidden />
-          {dateStr}
-          {timeStr ? ` · ${timeStr} hs` : ""}
-        </div>
-      </Link>
+          {groupStr && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Users className="h-3.5 w-3.5" aria-hidden />
+              {groupStr}
+            </div>
+          )}
+        </Link>
+      </div>
       <ReservationRowActions reservation={row} />
-    </div>
+    </li>
   );
 }
 

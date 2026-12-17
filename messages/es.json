@@ -270,7 +270,7 @@
   "dashboard": {
     "title": "Lo próximo",
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
-    "nextStaysTitle": "Próxima estadía",
+    "nextStaysTitle": "Próximas llegadas y salidas",
     "nextStaysDescription": "Próxima llegada de cada casa, o salida si está ocupada.",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",

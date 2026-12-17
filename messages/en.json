@@ -270,7 +270,7 @@
   "dashboard": {
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
-    "nextStaysTitle": "Next stay",
+    "nextStaysTitle": "Upcoming arrivals and departures",
     "nextStaysDescription": "Next arrival for each property, or departure when occupied.",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",
