@@ -103,7 +103,7 @@ export function NewUserDialog({
             </div>
             {/* WIK-310: el rol `guest` no se loguea (sin password usable);
                 ocultamos el campo y el server sintetiza uno aleatorio. */}
-            {role !== "guest" && (
+            {role !== "guest" && role !== "proveedor" && (
               <div className="grid gap-2">
                 <Label htmlFor="password">{t("fields.password")}{role === "agency" && t("fields.agencyPassword")}</Label>
                 <Input
@@ -191,7 +191,7 @@ export function NewUserDialog({
             <div className="grid gap-2">
               <Label htmlFor="telegram_chat_id">{t("fields.telegramChatId")}</Label>
               <Input
-                id="telegram_chat_id"
+                id="telegram_chat_id" disabled={role === "proveedor"}
                 name="telegram_chat_id"
                 inputMode="numeric"
                 placeholder="8968616039"
@@ -202,7 +202,7 @@ export function NewUserDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={pending || (role === "agency" && !selectedProps.size)}>
+            <Button type="submit" disabled={pending || (["agency", "proveedor"].includes(role) && !selectedProps.size)}>
               {pending ? t("create.submitting") : t("create.submit")}
             </Button>
           </DialogFooter>

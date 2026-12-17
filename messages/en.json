@@ -720,6 +720,7 @@
         "can": "View own tasks, report tasks and update the status of own tasks.",
         "cannot": "View others’ tasks, reservations, availability, finances, cameras or administration."
       },
+      "proveedor": {"scope": "Assigned houses", "can": "Receive selected power outage and restoration alerts on WhatsApp.", "cannot": "No dashboard or bot commands."},
       "agency": {
         "scope": "Granted to the active agency",
         "can": "View availability and rates; search stays.",

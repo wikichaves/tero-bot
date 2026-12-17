@@ -144,7 +144,7 @@ export function EditUserDialog({
                 disabled={isSelf}
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {ALL_ROLES.map((r) => (
+                {ALL_ROLES.filter(r => (r === "proveedor") === (profile.role === "proveedor")).map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABEL[r]}
                   </option>
@@ -204,7 +204,7 @@ export function EditUserDialog({
             <div className="grid gap-2">
               <Label htmlFor="telegram_chat_id">{t("fields.telegramChatId")}</Label>
               <Input
-                id="telegram_chat_id"
+                id="telegram_chat_id" disabled={role === "proveedor"}
                 name="telegram_chat_id"
                 inputMode="numeric"
                 defaultValue={profile.telegram_chat_id?.toString() ?? ""}

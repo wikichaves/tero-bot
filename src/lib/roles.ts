@@ -21,6 +21,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   admin: "Admin",
   gestor: "Manager",
   mantenimiento: "Staff",
+  proveedor: "Proveedor",
   guest: "Guest",
   agency: "Agency",
 };
@@ -31,10 +32,11 @@ export const ALL_ROLES: readonly UserRole[] = [
   "gestor",
   "mantenimiento",
   "agency",
+  "proveedor",
   "guest",
 ] as const;
 
 /** Display order: broader operational access first; Agency is read-only. */
 export const ROLE_PRIORITY: Record<UserRole, number> = {
-  admin: 0, gestor: 1, mantenimiento: 2, agency: 3, guest: 4,
+  admin: 0, gestor: 1, mantenimiento: 2, agency: 3, proveedor: 4, guest: 5,
 };

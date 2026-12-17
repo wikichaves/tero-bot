@@ -1,3 +1,4 @@
+import { supplierRecipients } from "./supplier";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { APP_HOST } from "@/lib/brand";
@@ -287,11 +288,23 @@ export async function notifyAlarmEvent(ev: EvaluatedEvent): Promise<boolean> {
     recipients = (fallback ?? []) as Recipient[];
   }
 
+  // Never expand a denied supplier assignment into the legacy fallback.
+  const suppliers = recipients.filter(r => r.role === "proveedor");
+  recipients = recipients.filter(r => r.role !== "proveedor");
+  if (ev.rule.metric === "power_outage" && suppliers.length) {
+    const { data, error } = await admin.from("profile_properties")
+      .select("profile_id, property_id").eq("property_id", ev.device.property_id)
+      .in("profile_id", suppliers.map(r => r.id));
+    if (!error) {
+      recipients.push(...supplierRecipients(suppliers, ev.rule.metric, ev.device.property_id, data));
+    }
+  }
+
   // WIK-311: push a la PWA de cada destinatario (independiente de WhatsApp —
   // va a todos los profiles asignados, tengan o no `whatsapp`). Best-effort.
   try {
     await sendPushToProfiles(
-      recipients.map((r) => r.id),
+      recipients.filter(r => r.role !== "proveedor").map((r) => r.id),
       pushForEvent(ev),
     );
   } catch (e) {

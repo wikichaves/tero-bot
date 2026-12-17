@@ -34,7 +34,7 @@ export async function requireProfile(): Promise<Profile> {
   // profundidad cerramos la sesión y lo mandamos a /login si lo intentara.
   // Este es el choke point central: todas las pages autenticadas pasan por
   // requireProfile/requireRole.
-  if ((data as Profile).role === "guest") {
+  if (["guest", "proveedor"].includes((data as Profile).role)) {
     await supabase.auth.signOut();
     redirect("/login");
   }

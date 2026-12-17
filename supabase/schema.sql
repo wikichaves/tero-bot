@@ -22,6 +22,7 @@ exception when duplicate_object then null; end $$;
 -- archivo en un único BEGIN/COMMIT. El gating del rol guest vive en el
 -- código de la app (service-role client, que bypassea RLS), no en SQL.
 alter type user_role add value if not exists 'guest';
+alter type public.user_role add value if not exists 'proveedor';
 
 do $$ begin
   create type reservation_source as enum ('airbnb', 'booking', 'manual');
@@ -1674,7 +1675,13 @@ begin
   select * into target from profiles where id=p_id for update;
   if not found then raise exception 'unknown profile'; end if;
   next_role=coalesce(p_patch->>'role',target.role::text);
-  if next_role not in ('admin','gestor','mantenimiento','guest','agency') then raise exception 'invalid role'; end if;
+  if next_role not in ('admin','gestor','mantenimiento','guest','agency','proveedor') then raise exception 'invalid role'; end if;
+  if (target.role::text='proveedor') <> (next_role='proveedor') then
+    raise exception 'Proveedor requiere un perfil separado';
+  end if;
+  if next_role='proveedor' and p_patch->>'telegram_chat_id' is not null then
+    raise exception 'Proveedor solo admite WhatsApp';
+  end if;
   if next_role='agency' then
     if coalesce(p_patch->>'whatsapp',target.whatsapp,'')='' then raise exception 'agency phone required'; end if;
     if p_properties is not null and exists(select 1 from unnest(p_properties) p where not exists(select 1 from properties where id=p and is_rental)) then raise exception 'agency requires rental properties'; end if;

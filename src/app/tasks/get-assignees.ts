@@ -32,7 +32,7 @@ export async function getScopedAssignees(
       .from("profiles")
       .select("id, full_name, email, role")
       // WIK-310: los `guest` no son operadores — no se les asignan tareas.
-      .neq("role", "guest")
+      .not("role", "in", "(guest,proveedor)")
       .order("full_name", { ascending: true });
     return (data ?? []) as TaskAssignee[];
   }
@@ -53,7 +53,7 @@ export async function getScopedAssignees(
       .in("id", Array.from(ids))
       // WIK-310: excluir guests (pueden estar linkeados a una property por
       // su scope de `ambientes`, pero no son asignables).
-      .neq("role", "guest")
+      .not("role", "in", "(guest,proveedor)")
       .order("full_name", { ascending: true });
     return (data ?? []) as TaskAssignee[];
   }
