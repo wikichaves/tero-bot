@@ -1638,7 +1638,7 @@ begin
     insert into reservations(property_id,source,external_id,check_in,check_out,notes,reservation_code)
       values(p_property,'airbnb',rec.uid,rec.check_in,rec.check_out,rec.notes,rec.reservation_code)
     on conflict(source,external_id) do update set property_id=excluded.property_id,
-      check_in=excluded.check_in, check_out=excluded.check_out, notes=excluded.notes,
+      check_in=excluded.check_in, check_out=excluded.check_out, -- preserve internal notes on subsequent imports
       reservation_code=excluded.reservation_code, status='confirmed';
     out_rows := out_rows || jsonb_build_array((select jsonb_build_object('uid',rec.uid,'id',id,'check_out',check_out)
       from reservations where source='airbnb' and external_id=rec.uid));
