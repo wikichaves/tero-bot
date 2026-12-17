@@ -80,7 +80,7 @@ function parseTelegramChatId(
   const v = String(raw).trim();
   if (v === "") return null; // vino el campo pero vacío → limpiar
   if (!/^-?\d+$/.test(v)) return "invalid" as unknown as number; // marca de error
-  return Number(v);
+  return Number.isSafeInteger(Number(v)) && Number(v) !== 0 ? Number(v) : "invalid" as unknown as number;
 }
 
 export async function createUser(formData: FormData) {
@@ -159,6 +159,7 @@ export async function createUser(formData: FormData) {
     full_name,
     whatsapp,
     ...(parsed.data.language ? { language: parsed.data.language } : {}),
+    telegram_alerts: !!tgCreate && (role === "admin" || role === "gestor") && formData.has("telegram_alerts"),
     ...(typeof tgCreate === "number" ? { telegram_chat_id: tgCreate } : {}),
   };
   if (role === "agency" && grants.success) {
@@ -242,6 +243,7 @@ export async function updateProfile(input: {
   /** WIK-311: chat_id de Telegram. `undefined` = no tocar, `null` = limpiar
    *  el vínculo, número = setear. */
   telegram_chat_id?: number | null;
+  telegram_alerts?: boolean;
   /** WIK-242: scope de propiedades editado dentro del modal. `undefined`
    *  = no tocar el scope (caso admin). Array (incl. vacío) = reemplazar
    *  el set completo. */
@@ -267,7 +269,7 @@ export async function updateProfile(input: {
   }
   const ids = input.propertyIds === undefined ? null : z.array(z.string().uuid()).safeParse(input.propertyIds);
   if (ids && !ids.success) return {error:"Propiedades inválidas."};
-  if (input.telegram_chat_id != null && !Number.isSafeInteger(input.telegram_chat_id)) return {error:"Chat ID inválido."};
+  if (input.telegram_chat_id != null && (!Number.isSafeInteger(input.telegram_chat_id) || input.telegram_chat_id === 0)) return {error:"Chat ID inválido."};
   const admin = createAdminClient();
   const {error} = await admin.rpc("update_user_profile_admin", {
     p_id: parsed.data.id,
@@ -276,6 +278,7 @@ export async function updateProfile(input: {
       whatsapp,
       ...(parsed.data.language ? {language:parsed.data.language} : {}),
       ...(parsed.data.role ? {role:parsed.data.role} : {}),
+      ...(typeof input.telegram_alerts === "boolean" ? {telegram_alerts: input.telegram_alerts} : {}),
       ...(input.telegram_chat_id !== undefined ? {telegram_chat_id:input.telegram_chat_id} : {}),
     },
     p_properties: ids?.success ? ids.data : null,

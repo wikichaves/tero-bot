@@ -76,6 +76,9 @@ alter table public.profiles
 -- para autorizar por ROL (no por un único chat_id hardcodeado).
 alter table public.profiles
   add column if not exists telegram_chat_id bigint;
+-- Preserve delivery for existing linked profiles; new links opt in via Users.
+alter table public.profiles add column if not exists telegram_alerts boolean not null default true;
+alter table public.profiles alter column telegram_alerts set default false;
 alter table public.profiles
   drop constraint if exists profiles_telegram_chat_id_unique;
 alter table public.profiles
@@ -1696,6 +1699,10 @@ begin
     whatsapp=case when p_patch ? 'whatsapp' then p_patch->>'whatsapp' else whatsapp end,
     role=next_role::public.user_role,
     language=case when p_patch ? 'language' then p_patch->>'language' else language end,
+    telegram_alerts=case
+      when next_role not in ('admin','gestor') then false
+      when (case when p_patch ? 'telegram_chat_id' then (p_patch->>'telegram_chat_id')::bigint else telegram_chat_id end) is null then false
+      else coalesce((p_patch->>'telegram_alerts')::boolean,telegram_alerts) end,
     telegram_chat_id=case when next_role='proveedor' then null when p_patch ? 'telegram_chat_id' then (p_patch->>'telegram_chat_id')::bigint else telegram_chat_id end
   where id=p_id;
   if next_role='agency' then

@@ -1,3 +1,4 @@
+import { loadAlertDestinations } from "@/lib/telegram/alert-destinations";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -5,7 +6,6 @@ import { listDevicesGroupedByHome } from "@/lib/tuya/devices";
 import { getDeviceStatus } from "@/lib/tuya/energy";
 import {
   escapeHtml,
-  getAdminChatId,
   getOpsBotToken,
   sendTelegramMessage,
 } from "@/lib/telegram";
@@ -25,31 +25,19 @@ export async function monitorBreakers(
   const db = createAdminClient(),
     token = getOpsBotToken();
   if (!token) throw new Error("Ops Telegram token missing");
-  const [{ data: devices, error }, { data: profiles, error: profileError }] =
+  const [{ data: devices, error }, destinations] =
     await Promise.all([
       db
         .from("property_devices")
         .select("id,tuya_device_id,tuya_device_name,property:properties(name)")
         .eq("device_kind", "breaker"),
-      db
-        .from("profiles")
-        .select("telegram_chat_id,language")
-        .in("role", ["admin", "gestor"])
-        .not("telegram_chat_id", "is", null),
+      loadAlertDestinations(db),
     ]);
   if (error) throw error;
-  if (profileError) throw profileError;
-  const recipients = new Map<string, string>(
-    (profiles ?? []).map((p) => [
-      String(p.telegram_chat_id),
-      p.language ?? "es",
-    ]),
-  );
-  const adminChat = getAdminChatId();
+  const recipients = new Map(Array.from(destinations.ops, ([id, lang]) => [String(id), lang]));
+  const adminChat = destinations.admin;
   if (adminChat && !recipients.has(String(adminChat)))
     recipients.set(String(adminChat), "es");
-  if (!recipients.size)
-    throw new Error("No Telegram recipients for breaker monitoring");
   const inventory = await listDevicesGroupedByHome();
   const byId = new Map(
     inventory.homes.flatMap((h) => h.devices.map((d) => [d.id, d] as const)),
@@ -100,13 +88,13 @@ export async function monitorBreakers(
         string,
         Journal
       >;
-      const start = Math.min(
+      const start = recipients.size ? Math.min(
         ...Array.from(
           recipients.keys(),
           (key) => journals[key]?.cursor ?? now - 1800000,
         ),
-      );
-      const logs = await readHistory(live.id, start + 1, now).catch(() => {
+      ) : now;
+      const logs = !recipients.size ? [] : await readHistory(live.id, start + 1, now).catch(() => {
         failures.push(device.id);
         return null;
       });
