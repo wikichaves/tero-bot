@@ -1,5 +1,5 @@
 import "server-only";
-import { allTemplates, type WhatsAppTemplate } from "./templates";
+import { allTemplates, leakageTemplates, type WhatsAppTemplate } from "./templates";
 
 /**
  * Lógica de submit de templates a Kapso/Meta (WIK-78). Antes vivía solo
@@ -104,7 +104,7 @@ async function submitOne(
  * WABA — si un template ya fue submitted, el error te lo dice y lo
  * skippeamos en futuros reruns.
  */
-export async function submitAllTemplates(): Promise<{
+export async function submitAllTemplates(scope: "all" | "leakage" = "all"): Promise<{
   results: TemplateSubmitResult[];
   total: number;
   submitted: number;
@@ -118,7 +118,7 @@ export async function submitAllTemplates(): Promise<{
   const results: TemplateSubmitResult[] = [];
   // Submit secuencial para que el log/respuesta tenga orden estable.
   // Meta no tira rate limit en 5 calls back-to-back.
-  for (const t of allTemplates) {
+  for (const t of scope === "leakage" ? leakageTemplates : allTemplates) {
     results.push(await submitOne(apiKey, wabaId, t));
   }
   const submitted = results.filter((r) => r.ok).length;
