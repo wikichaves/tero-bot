@@ -729,6 +729,8 @@
       "supplierHint": "Keeps the account and assigned outage alerts. Dashboard access, Telegram and push subscriptions are removed. Select at least one house.",
       "roleSelfHint": "You can't change your own role.",
       "telegramChatId": "Telegram chat_id (optional)",
+      "telegramAlerts": "I want to receive Telegram alerts",
+      "telegramAlertsHint": "Sensors, power outages and electrical faults. Turning this off keeps commands available but may silence leakage alerts.",
       "telegramChatIdHint": "For the ops bot. The person sends /start to @tero_ops_bot and it replies with this number; paste it here to authorize them. Empty = no Telegram.",
       "powerOutageAlerts": "Receive WhatsApp power outage alerts",
       "powerOutageAlertsHint": "Includes outage and restoration alerts for assigned houses."

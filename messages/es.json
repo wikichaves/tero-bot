@@ -729,6 +729,8 @@
       "supplierHint": "Conserva su cuenta y las alertas de corte asignadas. Pierde acceso al panel, Telegram y notificaciones push. Elegí al menos una casa.",
       "roleSelfHint": "No podés cambiar tu propio rol.",
       "telegramChatId": "Telegram chat_id (opcional)",
+      "telegramAlerts": "Quiero recibir alertas por Telegram",
+      "telegramAlertsHint": "Sensores, cortes y fallas eléctricas. Al desactivar, conservás los comandos pero podrías dejar de recibir avisos de fuga.",
       "telegramChatIdHint": "Para el bot de operación. La persona le manda /start a @tero_ops_bot y el bot le devuelve este número; pegalo acá para autorizarla. Vacío = sin Telegram.",
       "powerOutageAlerts": "Recibir alertas de cortes de luz por WhatsApp",
       "powerOutageAlertsHint": "Incluye avisos de corte y restablecimiento en las casas asignadas."
