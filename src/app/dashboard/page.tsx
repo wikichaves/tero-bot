@@ -48,17 +48,16 @@ type ReservationWithProperty = Reservation & {
 
 type DashboardProperty = { id: string; name: string };
 
-type NextStay = {
-  reservation: ReservationWithProperty;
-  dateField: "check_in" | "check_out";
-};
+const PAGE_SIZE = 4;
 
 type DashTask = Task & {
   property: { name: string } | null;
   assignee: { full_name: string | null; email: string } | null;
 };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: {
+  searchParams: Promise<{ movements?: string | string[] }>;
+}) {
   // Scope por property (WIK-94): admin ve todo, gestor/mantenimiento
   // solo sus properties asignadas. Si gestor sin properties, queries
   // devuelven array vacío — correcto.
@@ -95,8 +94,6 @@ export default async function DashboardPage() {
   const today = new Date();
   const todayIso = today.toISOString().slice(0, 10);
 
-  // El Home muestra la próxima operación de cada propiedad: la salida si
-  // ya está ocupada; si no, la próxima llegada. No usa una ventana fija.
   let reservationsQuery = supabase
     .from("reservations")
     .select("*, property:properties(id, name)")
@@ -138,26 +135,9 @@ export default async function DashboardPage() {
 
   const reservations = (data ?? []) as ReservationWithProperty[];
   const properties = (propertiesRes.data ?? []) as DashboardProperty[];
-  const nextStaysByProperty = new Map<string, NextStay>();
-  for (const property of properties) {
-    const propertyReservations = reservations.filter(
-      (reservation) => reservation.property_id === property.id,
-    );
-    const activeStay = propertyReservations.find(
-      (reservation) =>
-        reservation.check_in < todayIso && reservation.check_out >= todayIso,
-    );
-    const upcomingStay = propertyReservations.find(
-      (reservation) => reservation.check_in >= todayIso,
-    );
-    const reservation = activeStay ?? upcomingStay;
-    if (reservation) {
-      nextStaysByProperty.set(property.id, {
-        reservation,
-        dateField: activeStay ? "check_out" : "check_in",
-      });
-    }
-  }
+  const { movements } = await searchParams;
+  const count = typeof movements === "string" ? Number(movements) : 0;
+  const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
 
   return (
     <div className="flex flex-col gap-6">
@@ -178,7 +158,7 @@ export default async function DashboardPage() {
 
       <NextStaysCard
         properties={properties}
-        nextStaysByProperty={nextStaysByProperty}
+        reservations={reservations} today={todayIso} limit={limit}
       />
 
       {/* WIK-117: cards de Ambientes + Energía con resumen y link.
@@ -369,22 +349,30 @@ async function TodayTasksCard({
 
 async function NextStaysCard({
   properties,
-  nextStaysByProperty,
+  reservations,
+  today,
+  limit,
 }: {
   properties: DashboardProperty[];
-  nextStaysByProperty: Map<string, NextStay>;
+  reservations: ReservationWithProperty[];
+  today: string;
+  limit: number;
 }) {
   const t = await getTranslations("dashboard");
-  const agenda = properties.flatMap((property) => {
-    const stay = nextStaysByProperty.get(property.id);
-    if (!stay) return [];
-    const { reservation, dateField } = stay;
-    const time = dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time;
-    return [{ property, stay, date: reservation[dateField], time }];
+  const byId = new Map(properties.map((p) => [p.id, p]));
+  const agenda = reservations.flatMap((reservation) => {
+    const property = byId.get(reservation.property_id);
+    if (!property) return [];
+    return (["check_in", "check_out"] as const)
+      .filter((field) => reservation[field] >= today)
+      .map((dateField) => ({
+        property, reservation, dateField, date: reservation[dateField],
+        time: dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time,
+      }));
   }).sort((a, b) =>
     a.date.localeCompare(b.date) ||
     (a.time || "99:99").localeCompare(b.time || "99:99") ||
-    Number(a.stay.dateField === "check_in") - Number(b.stay.dateField === "check_in")
+    Number(a.dateField === "check_in") - Number(b.dateField === "check_in")
   );
   return (
     <Card>
@@ -399,11 +387,18 @@ async function NextStaysCard({
           </p>
         ) : (
           <ul className="divide-y">
-            {agenda.map(({ property, stay, time }) => (
-              <ReservationRow key={property.id} property={property} row={stay.reservation}
-                dateField={stay.dateField} time={time} />
+            {agenda.slice(0, limit).map(({ property, reservation, dateField, time }) => (
+              <ReservationRow key={reservation.id + dateField} property={property}
+                row={reservation} dateField={dateField} time={time} />
             ))}
           </ul>
+        )}
+        {agenda.length > limit && (
+          <Link href={`/dashboard?movements=${limit + PAGE_SIZE}`} scroll={false}
+            replace prefetch={false}
+            className="block border-t pt-4 text-center text-sm font-medium hover:underline">
+            {t("showMoreMovements")}
+          </Link>
         )}
       </CardContent>
     </Card>
