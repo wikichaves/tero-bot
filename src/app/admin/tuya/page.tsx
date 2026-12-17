@@ -295,17 +295,20 @@ async function HomeCard({
   roomById: Map<string, Pick<Room, "id" | "name" | "property_id">>;
 }) {
   const t = await getTranslations("adminTuyaPage");
-  // Property summary: which properties already own devices in this home?
-  const assignedPropertyIds = new Set<string>();
-  let unassignedCount = 0;
-  for (const d of devices) {
-    const pd = deviceMap.get(d.id);
-    if (pd) assignedPropertyIds.add(pd.property_id);
-    else unassignedCount++;
+  const byProperty = new Map<string | null, TuyaDevice[]>();
+  for (const device of devices) {
+    const id = deviceMap.get(device.id)?.property_id ?? null;
+    const list = byProperty.get(id) ?? [];
+    list.push(device);
+    byProperty.set(id, list);
   }
-  const assignedNames = Array.from(assignedPropertyIds)
-    .map((id) => propertyById.get(id)?.name)
-    .filter(Boolean) as string[];
+  const compare = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+  const groups = Array.from(byProperty, ([id, items]) => ({
+    id,
+    name: id === null ? t("homeCard.unassigned") : propertyById.get(id)?.name ?? t("deletedProperty"),
+    items: items.sort((a, b) => compare.compare(a.name, b.name)),
+    offline: items.filter(device => !device.online).length,
+  })).sort((a, b) => Number(b.id === null) - Number(a.id === null) || compare.compare(a.name, b.name));
 
   return (
     <Card>
@@ -315,17 +318,6 @@ async function HomeCard({
             <CardTitle>{t("homeCard.title", { name: homeName })}</CardTitle>
             <CardDescription>
               {t("homeCard.deviceCount", { count: devices.length })}{" "}
-              {assignedNames.length > 0 && (
-                <>
-                  {t("homeCard.assignedTo")}{" "}
-                  <strong>{assignedNames.join(", ")}</strong>.
-                </>
-              )}{" "}
-              {unassignedCount > 0 && (
-                <span className="text-status-warning">
-                  {t("homeCard.unassignedCount", { count: unassignedCount })}
-                </span>
-              )}
             </CardDescription>
           </div>
           {devices.length > 0 && (
@@ -346,77 +338,77 @@ async function HomeCard({
         {devices.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("homeCard.noDevices")}</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.name")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("table.category")}</TableHead>
-                <TableHead>{t("table.status")}</TableHead>
-                <TableHead>{t("table.room")}</TableHead>
-                <TableHead className="w-24" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {devices.map((d) => {
-                const assignment = deviceMap.get(d.id) ?? null;
-                const property = assignment
-                  ? propertyById.get(assignment.property_id)
-                  : null;
-                const room =
-                  assignment?.room_id != null
-                    ? roomById.get(assignment.room_id)
-                    : null;
-                return (
-                  <TableRow key={d.id}>
-                    <TableCell className="font-medium">{d.name}</TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {d.category_name ?? d.category ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={d.online ? "default" : "secondary"}>
-                        {d.online ? t("status.online") : t("status.offline")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {assignment ? (
-                        <div className="flex flex-col gap-0.5">
-                          {/* Ambiente (room.name). Si el device aún no
-                              tiene room asignado, mostramos el property.name
-                              en gris para preservar context. */}
-                          <span>
-                            {room?.name ?? (
-                              <span className="text-muted-foreground">
-                                {property?.name ?? t("deletedProperty")}
-                                <span className="ml-1 text-xs italic">
-                                  {t("noRoomSuffix")}
+          <div className="divide-y">
+            {groups.map(group => (
+              <details key={group.id ?? "unassigned"} open={groups.length === 1 || group.id === null}>
+                <summary className="cursor-pointer py-3 font-medium">
+                  <span className={group.id === null ? "text-status-warning" : undefined}>{group.name}</span>
+                  <Badge variant="secondary" className="ml-2">{group.items.length}</Badge>
+                  {group.offline > 0 && (
+                    <span className="float-right text-sm text-muted-foreground">
+                      {group.offline} {t("status.offline")}
+                    </span>
+                  )}
+                </summary>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("table.name")}</TableHead>
+                      <TableHead className="hidden md:table-cell">{t("table.category")}</TableHead>
+                      <TableHead>{t("table.status")}</TableHead>
+                      <TableHead>{t("table.room")}</TableHead>
+                      <TableHead className="w-24" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {group.items.map((d) => {
+                      const assignment = deviceMap.get(d.id) ?? null;
+                      const room =
+                        assignment?.room_id != null
+                          ? roomById.get(assignment.room_id)
+                          : null;
+                      return (
+                        <TableRow key={d.id}>
+                          <TableCell className="font-medium">{d.name}</TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            {d.category_name ?? d.category ?? "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={d.online ? "default" : "secondary"}>
+                              {d.online ? t("status.online") : t("status.offline")}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {assignment ? (
+                              <div className="flex flex-col gap-0.5">
+                                <span>{room?.name ?? "—"}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {t(DEVICE_KIND_LABEL_KEY[assignment.device_kind]) ??
+                                    assignment.device_kind}
+                                  {assignment.is_primary && t("primarySuffix")}
                                 </span>
-                              </span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
                             )}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {t(DEVICE_KIND_LABEL_KEY[assignment.device_kind]) ??
-                              assignment.device_kind}
-                            {assignment.is_primary && t("primarySuffix")}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <AssignDeviceButton
-                        tuyaDeviceId={d.id}
-                        tuyaDeviceName={d.name}
-                        properties={properties}
-                        current={assignment}
-                        suggestedKind={suggestDeviceKind(d)}
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                          </TableCell>
+                          <TableCell>
+                            <AssignDeviceButton
+                              tuyaDeviceId={d.id}
+                              tuyaDeviceName={d.name}
+                              properties={properties}
+                              current={assignment}
+                              suggestedKind={suggestDeviceKind(d)}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </details>
+            ))}
+          </div>
         )}
       </CardContent>
     </Card>
