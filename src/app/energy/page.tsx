@@ -1,5 +1,4 @@
 import { SupplierEnergy } from "./supplier-energy";
-import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
 import { EnergyRangeSelector } from "./energy-toggle-group";
 import {
@@ -142,7 +141,7 @@ export default async function EnergyPage({
   const profile = await requireEnergyProfile();
   if (profile.role === "proveedor") {
     return <SupplierEnergy profile={profile} start={rangeStartMs} end={nowMs}>
-      <Header range={range} isAdmin={false} supplier />
+      <Header range={range} isAdmin={false} />
     </SupplierEnergy>;
   }
   const allowedIds = await getAllowedPropertyIds(profile);
@@ -537,27 +536,16 @@ export default async function EnergyPage({
 
 async function Header({
   range,
-  isAdmin, supplier
+  isAdmin,
 }: {
   range: RangeKey;
   isAdmin: boolean;
-  supplier?: boolean;
 }) {
   const t = await getTranslations("energyPage");
   return (
     <div className="flex flex-col gap-3">
         <div>
           <h1 className="text-4xl">{t("title")}</h1>
-          {!supplier && <p className="text-sm text-muted-foreground">
-            {t("subtitlePre")}
-            <Link
-              href="/admin/properties"
-              className="underline hover:text-foreground"
-            >
-              {t("subtitleLink")}
-            </Link>
-            {t("subtitlePost")}
-          </p>}
         </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EnergyRangeSelector
