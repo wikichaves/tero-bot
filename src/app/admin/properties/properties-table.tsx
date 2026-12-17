@@ -22,7 +22,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { PropertyThumb } from "@/components/property-thumb";
 import { PropertyActions } from "./property-actions";
-import type { Property } from "@/lib/types";
+import type { Property as BaseProperty } from "@/lib/types";
+
+type Property = BaseProperty & { thumbnailVersion?: string };
 
 export function PropertiesTable({ properties }: { properties: Property[] }) {
  const t = useTranslations("adminPropertiesPage");
@@ -97,7 +99,7 @@ export function PropertiesTable({ properties }: { properties: Property[] }) {
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <PropertyThumb
                     propertyId={p.id}
-                    cacheBuster={p.created_at}
+                    cacheBuster={p.thumbnailVersion}
                     size="sm"
                     alt={p.name}
                   />
@@ -157,7 +159,7 @@ export function PropertiesTable({ properties }: { properties: Property[] }) {
                       <div className="flex items-center gap-3">
                         <PropertyThumb
                           propertyId={p.id}
-                          cacheBuster={p.created_at}
+                          cacheBuster={p.thumbnailVersion}
                           size="sm"
                           alt={p.name}
                         />
