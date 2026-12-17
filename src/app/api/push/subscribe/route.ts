@@ -30,6 +30,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (!profile || profile.role === "proveedor") {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

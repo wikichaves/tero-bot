@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { UserActions } from "./user-actions";
 import type { Profile, Property } from "@/lib/types";
-import { ROLE_LABEL, ROLE_PRIORITY } from "@/lib/roles";
+import { ROLE_PRIORITY } from "@/lib/roles";
 type SortKey = "name" | "email" | "role" | "properties" | "whatsapp";
 const columns: { key: SortKey; className?: string }[] = [
   { key: "name", className: "w-[15%]" },
@@ -31,6 +31,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
  profiles: Profile[]; allProperties: Pick<Property, "id" | "name">[];
  scopedByProfile: Record<string, string[]>; selfId: string; botWhatsappNumber: string | null;
 }) {
+ const roleLabel = useTranslations("roleLabels");
  const t = useTranslations("usersPage");
  const locale = useLocale();
  const [sort, setSort] = useState<{ key: SortKey; direction: 1 | -1 }>({ key: "role", direction: 1 });
@@ -39,7 +40,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
    switch (sort.key) {
      case "name": return p.full_name ?? "";
      case "email": return p.email ?? "";
-     case "role": return ROLE_LABEL[p.role];
+     case "role": return roleLabel(p.role);
      case "properties": return p.role === "admin" ? t("scope.all") : allProperties.filter(prop => (scopedByProfile[p.id] ?? []).includes(prop.id)).map(prop => prop.name).join(", ");
      case "whatsapp": return p.whatsapp ?? "";
    }
@@ -74,7 +75,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                       {p.email || "—"}
                     </span>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <Badge variant="secondary">{ROLE_LABEL[p.role]}</Badge>
+                      <Badge variant="secondary">{roleLabel(p.role)}</Badge>
                       {p.whatsapp && (
                         <span className="text-xs text-muted-foreground">
                           {p.whatsapp}
@@ -144,7 +145,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                   return (
                   <TableRow key={p.id}>
                     <TableCell className="font-medium md:whitespace-normal [overflow-wrap:anywhere]">{p.full_name ?? "—"}</TableCell>
-                    <TableCell><Badge variant="secondary">{ROLE_LABEL[p.role]}</Badge></TableCell>
+                    <TableCell><Badge variant="secondary">{roleLabel(p.role)}</Badge></TableCell>
                     <TableCell className="text-xs tabular-nums">{p.whatsapp ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground md:whitespace-normal [overflow-wrap:anywhere]">{p.email || "—"}</TableCell>
                     <TableCell className="text-xs md:whitespace-normal">
