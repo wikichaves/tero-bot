@@ -7,7 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatShortDateTime } from "@/lib/i18n/date";
+import { APP_TIMEZONE } from "@/lib/brand";
 import type { PropertyOutageSummary } from "@/lib/energy/power-outage-history";
 
 export async function PowerOutageCard({ rows, locale }: {
@@ -53,6 +53,10 @@ function OutageRow({propertyName, summary, locale, t}: {
     return t("days", { n: Math.round((h / 24) * 10) / 10 });
   }
 
+  const outageTime = new Intl.DateTimeFormat(locale === "es" ? "es-UY" : "en-US", {
+    timeZone: APP_TIMEZONE, day: "numeric", month: "short",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
   const latest = outages.find(o => o.durationMin == null) ?? outages[0];
   return (
     <details className="group">
@@ -62,7 +66,7 @@ function OutageRow({propertyName, summary, locale, t}: {
         <span className="text-xs text-muted-foreground">{t("count", {total: totalOutages})}</span>
         {latest && <>
           <span className="col-start-2 text-xs text-muted-foreground sm:col-start-auto">
-            {formatShortDateTime(new Date(latest.firedAt), locale)}
+            {outageTime.format(new Date(latest.firedAt))}
           </span>
           <span className={latest.durationMin == null ? "text-right text-xs font-semibold text-destructive" : "text-right text-xs"}>
             {fmtDuration(latest.durationMin)}
@@ -130,7 +134,7 @@ function OutageRow({propertyName, summary, locale, t}: {
                     <ZapOff className="h-3.5 w-3.5 shrink-0 text-destructive" />
                   )}
                   <span className="tabular-nums">
-                    {formatShortDateTime(new Date(o.firedAt), locale)}
+                    {outageTime.format(new Date(o.firedAt))}
                   </span>
                 </span>
                 <span
