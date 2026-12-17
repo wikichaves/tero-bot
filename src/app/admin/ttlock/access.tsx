@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { whatsappChat, type gateRecipient } from "@/lib/ttlock/share";
-import { manage } from "./actions";
+import { confirmedRecipient, whatsappChat } from "@/lib/ttlock/share";
+import { createAndNotify, manage } from "./actions";
 
 type Row = {
   name: string;
@@ -16,7 +16,7 @@ type Row = {
   readable: boolean;
 };
 type Group = { side: string; rows: Row[] | null };
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; phone: string | null };
 
 export function Access({
   people,
@@ -34,7 +34,17 @@ export function Access({
   );
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState("");
-  const [shown, show] = useState<{ key: string; pin: string; profile?: string; recipient?: ReturnType<typeof gateRecipient>; expires: number } | null>(null);
+  const [shown, show] = useState<{key: string; pin: string} | null>(null);
+  const [share, setShare] = useState<{
+    profile: string; phone: string; side: string; pin: string; expires: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!share) return;
+    const timer = setTimeout(() => setShare(null), Math.max(0, share.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [share]);
+  const [notify, setNotify] = useState(false);
+  const phone = people.find(p => p.id === profile)?.phone;
   const [side, setSide] = useState("both");
   const [permanent, setPermanent] = useState(false);
   const [pin, setPin] = useState("");
@@ -59,6 +69,7 @@ export function Access({
       action === "link" || action === "create"
         ? profile || undefined
         : row?.profile;
+    const sendTo = action === "create" && notify && phone ? phone : null;
     const subject = row?.name || String(extra.name || person(who));
     if (
       action !== "reveal" &&
@@ -66,6 +77,7 @@ export function Access({
         [
           t(action),
           subject,
+          sendTo ? t("notifyConfirm", {phone: sendTo}) : "",
           label(target),
           who ? person(who) : "",
           t(["link", "unlink"].includes(action) ? "local" : "physical"),
@@ -75,10 +87,28 @@ export function Access({
       )
     )
       return;
+    setShare(null);
     show(null);
     setNotice("");
     start(async () => {
+      if (sendTo && who) {
+        setNotify(false);
+        try {
+          const result = await createAndNotify({action, side: target, profile: who, phone: sendTo, ...extra});
+          setNotice(t(result.status));
+          if (result.status === "manualShare" && typeof extra.pin === "string") {
+            setShare({ profile: who, phone: result.recipient.phone, side: target, pin: extra.pin,
+              expires: Math.min(Date.now() + 60000, result.recipient.until ?? Infinity) });
+          }
+        } catch {
+          setNotice(t("uncertain"));
+        }
+        setPin("");
+        router.refresh();
+        return;
+      }
       const messages: string[] = [];
+      const verified: Parameters<typeof confirmedRecipient>[1] = [];
       for (const group of groups.filter(
         (g) => target === "both" || g.side === target,
       )) {
@@ -91,15 +121,21 @@ export function Access({
             ...extra,
           });
           if (result.pin) {
-            show({ key: group.side + row?.code, pin: result.pin, profile: who, recipient: result.recipient, expires: Date.now() + 15000 });
+            show({ key: group.side + row?.code, pin: result.pin });
             return;
           }
           messages.push(label(group.side) + " · " + t(result.status));
           if (result.status !== "verified") break;
+          verified.push({ side: group.side, recipient: result.recipient });
         } catch {
           messages.push(label(group.side) + " · " + t("uncertain"));
           break;
         }
+      }
+      const recipient = confirmedRecipient(target, verified);
+      if (action === "create" && who && recipient && typeof extra.pin === "string") {
+        setShare({ profile: who, phone: recipient.phone, side: target, pin: extra.pin,
+          expires: Math.min(Date.now() + 60000, recipient.until ?? Infinity) });
       }
       setNotice(messages.join(" / "));
       setEdit("");
@@ -117,6 +153,8 @@ export function Access({
           className="mt-1 block w-full rounded-lg border bg-card p-2"
           value={profile}
           onChange={(e) => {
+            setShare(null);
+            setNotify(false);
             setProfile(e.target.value);
             setPermanent(false);
             show(null);
@@ -139,6 +177,7 @@ export function Access({
         <summary className="cursor-pointer font-medium">{t("create")}</summary>
         <form
           className="mt-4 grid gap-3 sm:grid-cols-2"
+          onChange={() => setShare(null)}
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -187,13 +226,14 @@ export function Access({
             type="button"
             variant="outline"
             className="self-end"
-            onClick={() =>
+            onClick={() => {
+              setShare(null);
               setPin(
                 Array.from(crypto.getRandomValues(new Uint32Array(6)), (v) =>
                   String(1 + (v % 9)),
                 ).join(""),
-              )
-            }
+              );
+            }}
           >
             {t("generate")}
           </Button>
@@ -214,6 +254,12 @@ export function Access({
                 <Input type="datetime-local" name={k} required />
               </label>
             ))}
+          {phone && /^\+[1-9]\d{7,14}$/.test(phone) && (
+            <label className="sm:col-span-2">
+              <input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} />{" "}
+              {t("notifyFirst")}
+            </label>
+          )}
           <Button
             type="submit"
             disabled={groups.some(
@@ -223,6 +269,34 @@ export function Access({
             {t("create")}
           </Button>
         </form>
+        {share && share.profile === profile && share.side === side && (
+          <Button
+            type="button"
+            className="mt-3 w-full"
+            onClick={async () => {
+              if (!window.confirm(t("shareConfirm", {
+                name: person(share.profile), phone: share.phone, side: label(share.side),
+              }))) return;
+              if (Date.now() >= share.expires) {
+                setShare(null);
+                setNotice(t("blocked"));
+                return;
+              }
+              try {
+                await navigator.clipboard.writeText(t("shareText", {
+                  side: label(share.side), pin: share.pin,
+                }));
+                setShare(null);
+                setNotice(t("shareCopied"));
+                window.location.assign(whatsappChat(share.phone));
+              } catch {
+                setNotice(t("copyError"));
+              }
+            }}
+          >
+            {t("shareButton")}
+          </Button>
+        )}
       </details>
       <p
         role="status"
@@ -273,31 +347,6 @@ export function Access({
                             >
                               {t("copy")}
                             </Button>
-                            {shown.recipient && row.profile && row.profile === shown.profile && (
-                              <Button variant="outline" disabled={pending} onClick={async () => {
-                                const recipient = shown.recipient;
-                                if (!recipient || !window.confirm(t("shareConfirm", {
-                                  name: person(row.profile), phone: recipient.phone, side: label(group.side),
-                                }))) return;
-                                if (Date.now() >= Math.min(shown.expires, recipient.until ?? Infinity)) {
-                                  show(null);
-                                  setNotice(t("blocked"));
-                                  return;
-                                }
-                                try {
-                                  await navigator.clipboard.writeText(t("shareText", {
-                                    side: label(group.side), pin: shown.pin,
-                                  }));
-                                  show(null);
-                                  setNotice(t("shareCopied"));
-                                  window.location.assign(whatsappChat(recipient.phone));
-                                } catch {
-                                  setNotice(t("copyError"));
-                                }
-                              }}>
-                                {t("shareButton")}
-                              </Button>
-                            )}
                           </>
                         ) : (
                           <Button
