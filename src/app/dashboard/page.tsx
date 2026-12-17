@@ -1,3 +1,4 @@
+import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -47,7 +48,7 @@ type ReservationWithProperty = Reservation & {
   property: { id: string; name: string } | null;
 };
 
-type DashboardProperty = { id: string; name: string };
+type DashboardProperty = { id: string; name: string; thumbnailVersion?: string };
 
 const PAGE_SIZE = 4;
 
@@ -125,17 +126,21 @@ export default async function DashboardPage({ searchParams }: {
   // WIK-117/119: cards "Insumos" y "Mantenimiento pendiente" eliminadas
   // del dashboard. Las tareas siguen accesibles desde /tasks.
 
-  const [reservationsRes, propertiesRes, tasksRes] = await Promise.all([
+  const [reservationsRes, propertiesRes, tasksRes, versions] = await Promise.all([
     reservationsQuery,
     propertiesQuery,
     tasksQuery,
+    getThumbnailVersions(),
   ]);
 
   const { data, error } = reservationsRes;
   const tasks = (tasksRes.data ?? []) as DashTask[];
 
   const reservations = (data ?? []) as ReservationWithProperty[];
-  const properties = (propertiesRes.data ?? []) as DashboardProperty[];
+  const properties = ((propertiesRes.data ?? []) as DashboardProperty[]).map((property) => ({
+    ...property,
+    thumbnailVersion: versions.get(property.id),
+  }));
   const { movements } = await searchParams;
   const count = typeof movements === "string" ? Number(movements) : 0;
   const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
@@ -436,7 +441,12 @@ async function ReservationRow({
         {arrival ? t("checkInLabel") : t("checkOutLabel")}
       </span>
       <div className="col-span-2 flex min-w-0 items-center gap-2 text-sm font-medium lg:col-span-1">
-        <PropertyThumb propertyId={property.id} size="xs" alt="" />
+        <PropertyThumb
+          propertyId={property.id}
+          cacheBuster={property.thumbnailVersion}
+          size="xs"
+          alt=""
+        />
         <span className="truncate">{property.name}</span>
       </div>
       <div className="flex min-w-0 items-center gap-3">
