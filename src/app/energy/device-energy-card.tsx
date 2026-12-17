@@ -298,7 +298,7 @@ export function DeviceEnergyCard({
         {rangeSnapshots.length >= 1 && (
           <div className="mt-6 border-t pt-4">
             <p className="label-mono mb-1">
-              {t("consumption")} ·{" "}
+              {t("power")} ·{" "}
               {rangeLabel}
             </p>
             <DeviceEnergyChart
