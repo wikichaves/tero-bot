@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 /**
  * Deadman switch — pingea un endpoint externo (healthchecks.io) cada hora.
@@ -29,11 +30,8 @@ import { withCronAlerts } from "@/lib/util/cron-alert";
 export const GET = withCronAlerts(
   "deadman-ping",
   async (request: Request) => {
-    const authHeader = request.headers.get("authorization");
-    const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-    if (!process.env.CRON_SECRET || authHeader !== expected) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const unauthorized = requireCronSecret(request);
+    if (unauthorized) return unauthorized;
 
     const url = process.env.HEALTHCHECKS_DEADMAN_URL;
     if (!url) {

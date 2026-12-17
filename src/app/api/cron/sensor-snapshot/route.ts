@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { snapshotAllSensors } from "@/lib/sensors/snapshots";
 import { logCronSnapshot } from "@/lib/util/cron-log";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 export const maxDuration = 60;
 
@@ -21,11 +22,8 @@ export const maxDuration = 60;
  * `event=cron.snapshot.sensor`.
  */
 export const GET = withCronAlerts("sensor-snapshot", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const start = Date.now();
   try {

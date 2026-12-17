@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 /**
  * Daily purge of inbound email raw rows older than 30 days. Inbound emails
@@ -14,11 +15,8 @@ import { withCronAlerts } from "@/lib/util/cron-alert";
 const RETENTION_DAYS = 30;
 
 export const GET = withCronAlerts("inbound-purge", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const admin = createAdminClient();
   const cutoff = new Date(

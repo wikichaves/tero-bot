@@ -126,9 +126,7 @@ export async function upsertConversation(
   const admin = createAdminClient();
   const phone = normalizePhone(input.phone_number);
   if (!phone) {
-    throw new Error(
-      `upsertConversation: invalid phone "${input.phone_number}"`,
-    );
+    throw new Error("upsertConversation: invalid phone");
   }
 
   const match = await matchAudience(phone);

@@ -4,6 +4,7 @@ import { buildConsumptionReport } from "@/lib/energy/reports";
 import { sendKapsoTemplate, persistMessage, upsertConversation } from "@/lib/whatsapp";
 import { APP_HOST } from "@/lib/brand";
 import { withCronAlerts } from "@/lib/util/cron-alert";
+import { requireCronSecret } from "@/lib/util/cron-auth";
 
 /**
  * Daily energy report — sent every morning to all admin/gestor profiles
@@ -22,11 +23,8 @@ type Recipient = {
 };
 
 export const GET = withCronAlerts("daily-energy-report", async (request: Request) => {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronSecret(request);
+  if (unauthorized) return unauthorized;
 
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!phoneNumberId) {

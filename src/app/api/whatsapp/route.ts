@@ -736,7 +736,7 @@ async function autoReply(opts: {
           intent: !result.ok ? result.pendingIntent : undefined,
         });
         console.log(
-          `[kapso autoReply] create-task ${opts.peer} took ${Date.now() - startedAt}ms`,
+          `[kapso autoReply] create-task completed in ${Date.now() - startedAt}ms`,
         );
         return;
       } catch (err) {
