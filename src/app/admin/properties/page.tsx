@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
@@ -16,7 +17,20 @@ export default async function PropertiesPage() {
     .select("*")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
-  const properties = (data ?? []) as Property[];
+  const versions = new Map<string, string>();
+  const bucket = createAdminClient().storage.from("property-thumbnails");
+  for (let offset = 0; ; offset += 100) {
+    const { data: files } = await bucket.list("", { limit: 100, offset });
+    if (!files) break;
+    for (const file of files) {
+      if (file.updated_at) versions.set(file.name, file.updated_at);
+    }
+    if (files.length < 100) break;
+  }
+  const properties = ((data ?? []) as Property[]).map((property) => ({
+    ...property,
+    thumbnailVersion: versions.get(property.id),
+  }));
 
   return (
     <div className="flex flex-col gap-6">
