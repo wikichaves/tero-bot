@@ -566,6 +566,8 @@
     }
   },
   "energyPage": {
+    "noMeterReadings": "No readings for this period.",
+    "noAssigned": "No properties assigned.",
     "periodLabel": "Period",
     "title": "Energy",
     "subtitlePre": "Live consumption per property. History via hourly snapshots. Tariff and currency are configured per property in ",

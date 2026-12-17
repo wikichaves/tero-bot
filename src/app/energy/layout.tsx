@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requireEnergyProfile } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 
 export default async function EnergyLayout({
@@ -6,10 +6,10 @@ export default async function EnergyLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const profile = await requireRole(["admin", "gestor"]);
+  const profile = await requireEnergyProfile();
   return (
     <div className="flex flex-1 flex-col">
-      <SiteHeader profile={profile} />
+      {profile.role !== "proveedor" && <SiteHeader profile={profile} />}
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>
     </div>
   );

@@ -11,7 +11,7 @@ export async function requireUser() {
   return user;
 }
 
-export async function requireProfile(): Promise<Profile> {
+async function readProfile(): Promise<Profile> {
   const user = await requireUser();
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -34,13 +34,25 @@ export async function requireProfile(): Promise<Profile> {
   // profundidad cerramos la sesión y lo mandamos a /login si lo intentara.
   // Este es el choke point central: todas las pages autenticadas pasan por
   // requireProfile/requireRole.
-  if ((data as Profile).role === "proveedor") redirect("/no-access");
+
   if ((data as Profile).role === "guest") {
     await supabase.auth.signOut();
     redirect("/login");
   }
   if ((data as Profile).role === "agency") redirect("/availability");
   return data as Profile;
+}
+
+export async function requireProfile(): Promise<Profile> {
+  const profile = await readProfile();
+  if (profile.role === "proveedor") redirect("/energy");
+  return profile;
+}
+
+export async function requireEnergyProfile(): Promise<Profile> {
+  const profile = await readProfile();
+  if (!["admin", "gestor", "proveedor"].includes(profile.role)) redirect("/dashboard");
+  return profile;
 }
 
 export async function requireRole(roles: UserRole[]): Promise<Profile> {
