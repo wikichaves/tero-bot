@@ -148,7 +148,7 @@ export function NewAlarmRuleDialog({
         threshold: isOutage ? null : Number(threshold),
         debounce_minutes: Number(debounce),
         enabled: initialRule?.enabled ?? true,
-        recipient_profile_ids: Array.from(recipientIds),
+        recipient_profile_ids: profiles.filter(p => recipientIds.has(p.id) && (isOutage || p.role !== "proveedor")).map(p => p.id),
       });
       if (result?.error) {
         toast.error(result.error);
@@ -330,7 +330,7 @@ export function NewAlarmRuleDialog({
             <div className="grid gap-2">
               <Label>{t("fields.recipients")}</Label>
               <div className="grid max-h-44 gap-1.5 overflow-y-auto">
-                {profiles.map((p) => (
+                {profiles.filter(p => isOutage || p.role !== "proveedor").map((p) => (
                   <label
                     key={p.id}
                     className="flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm hover:bg-muted/50"

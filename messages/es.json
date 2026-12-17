@@ -667,6 +667,7 @@
         "can": "Ver sus tareas, reportar tareas y actualizar el estado de las propias.",
         "cannot": "Ver tareas de otros, reservas, disponibilidad, finanzas, cámaras o administración."
       },
+      "proveedor": {"scope": "Casas asignadas", "can": "Recibir por WhatsApp avisos de corte y restablecimiento seleccionados.", "cannot": "Sin panel ni comandos del bot."},
       "agency": {
         "scope": "Habilitadas para la agencia activa",
         "can": "Consultar disponibilidad y tarifas; buscar estadías.",

@@ -108,13 +108,17 @@ export async function createUser(formData: FormData) {
   // Para guest sin password, sintetizamos uno aleatorio fuerte e inusable
   // (el guest sólo interactúa con el bot). Para el resto, exigimos min 8.
   let password = parsed.data.password;
-  if (role === "guest") {
+  if (role === "proveedor") {
+    password = randomUUID();
+    if (formData.get("telegram_chat_id")) return { error: "Proveedor solo admite WhatsApp." };
+  } else if (role === "guest") {
     if (!password) password = `guest-${randomUUID()}`;
   } else if (!password || password.length < 8) {
     return { error: "La contraseña debe tener al menos 8 caracteres." };
   }
 
   const grants = z.array(z.string().uuid()).min(1).safeParse(formData.getAll("property_ids"));
+  if (role === "proveedor" && !grants.success) return {error:"Asigná al menos una casa."};
   if (role === "agency") {
     if (!grants.success) return { error: "Elegí al menos una propiedad de alquiler válida." };
     if (password.length < 12) return { error: "Agency requiere una contraseña de al menos 12 caracteres." };
@@ -134,7 +138,7 @@ export async function createUser(formData: FormData) {
     password,
     email_confirm: true,
     // The signup trigger defaults to Manager. Block login until grants are committed.
-    ...(role === "agency" ? { ban_duration: "876000h" } : {}),
+    ...(role === "agency" || role === "proveedor" ? { ban_duration: "876000h" } : {}),
     user_metadata: { full_name, whatsapp },
   });
   if (error) return { error: error.message };

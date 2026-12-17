@@ -556,6 +556,8 @@ async function autoReply(opts: {
     return lang && isLocale(lang) ? lang : DEFAULT_LOCALE;
   };
 
+  if ((await getProfile())?.role === "proveedor") return;
+
   // Recovery precedes role-specific routing (including agencies). Only the
   // verified envelope sender can receive a link for their own linked account.
   if (opts.messageType === "text" && isPasswordRecoveryRequest(opts.messageBody)) {
