@@ -1676,8 +1676,11 @@ begin
   if not found then raise exception 'unknown profile'; end if;
   next_role=coalesce(p_patch->>'role',target.role::text);
   if next_role not in ('admin','gestor','mantenimiento','guest','agency','proveedor') then raise exception 'invalid role'; end if;
-  if (target.role::text='proveedor') <> (next_role='proveedor') then
-    raise exception 'Proveedor requiere un perfil separado';
+  if next_role='proveedor' then
+    if coalesce(cardinality(p_properties),0)=0 then
+      raise exception 'Asigná al menos una casa al proveedor';
+    end if;
+    delete from public.push_subscriptions where profile_id=p_id;
   end if;
   if next_role='proveedor' and p_patch->>'telegram_chat_id' is not null then
     raise exception 'Proveedor solo admite WhatsApp';
@@ -1691,7 +1694,7 @@ begin
     whatsapp=case when p_patch ? 'whatsapp' then p_patch->>'whatsapp' else whatsapp end,
     role=next_role::public.user_role,
     language=case when p_patch ? 'language' then p_patch->>'language' else language end,
-    telegram_chat_id=case when p_patch ? 'telegram_chat_id' then (p_patch->>'telegram_chat_id')::bigint else telegram_chat_id end
+    telegram_chat_id=case when next_role='proveedor' then null when p_patch ? 'telegram_chat_id' then (p_patch->>'telegram_chat_id')::bigint else telegram_chat_id end
   where id=p_id;
   if next_role='agency' then
     insert into agencies(profile_id,name,email,phone)
@@ -1829,3 +1832,21 @@ alter table public.gate_activity enable row level security;
 revoke all on public.gate_links, public.gate_activity from anon, authenticated, public;
 grant select, insert, delete on public.gate_links to service_role;
 grant select, insert, update on public.gate_activity to service_role;
+
+-- ─── Supplier session isolation ───
+-- Evaluate the live role even for JWTs issued before a role change.
+do $$ declare tab record; begin
+  for tab in select schemaname,tablename from pg_tables
+    where rowsecurity and ((schemaname='public' and tablename<>'profiles')
+       or (schemaname='storage' and tablename='objects')) loop
+    execute format('drop policy if exists supplier_isolation on %I.%I',tab.schemaname,tab.tablename);
+    execute format('create policy supplier_isolation on %I.%I as restrictive for all to authenticated using (public.current_role()::text <> ''proveedor'') with check (public.current_role()::text <> ''proveedor'')',tab.schemaname,tab.tablename);
+  end loop;
+end $$;
+drop policy if exists supplier_profile on public.profiles;
+create policy supplier_profile on public.profiles as restrictive for all to authenticated
+using (public.current_role()::text <> 'proveedor' or id=auth.uid())
+with check (public.current_role()::text <> 'proveedor');
+drop policy if exists supplier_no_delete on public.profiles;
+create policy supplier_no_delete on public.profiles as restrictive for delete to authenticated
+using (public.current_role()::text <> 'proveedor');

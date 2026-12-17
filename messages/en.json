@@ -1,4 +1,5 @@
 {
+  "noAccess": { "message": "Your account does not have dashboard access.", "signOut": "Sign out" },
   "roleLabels": {
     "admin": "Admin",
     "gestor": "Manager",
@@ -696,6 +697,7 @@
       "agencyPassword": " (at least 12 characters)",
       "propertiesHint": "The properties this user can see and manage.",
       "propertiesAdmin": "Admin has global access to ALL properties.",
+      "supplierHint": "Keeps the account and assigned outage alerts. Dashboard access, Telegram and push subscriptions are removed. Select at least one house.",
       "roleSelfHint": "You can't change your own role.",
       "telegramChatId": "Telegram chat_id (optional)",
       "telegramChatIdHint": "For the ops bot. The person sends /start to @tero_ops_bot and it replies with this number; paste it here to authorize them. Empty = no Telegram."

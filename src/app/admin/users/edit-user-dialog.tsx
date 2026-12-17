@@ -145,12 +145,15 @@ export function EditUserDialog({
                 disabled={isSelf}
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {ALL_ROLES.filter(r => (r === "proveedor") === (profile.role === "proveedor")).map((r) => (
+                {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {roleLabel(r)}
                   </option>
                 ))}
               </select>
+              {role === "proveedor" && (
+                <p className="text-xs text-muted-foreground">{t("fields.supplierHint")}</p>
+              )}
               {isSelf && (
                 <p className="text-xs text-muted-foreground">
                   {t("fields.roleSelfHint")}
@@ -218,7 +221,7 @@ export function EditUserDialog({
           </div>
           <DialogFooter className="m-0 shrink-0 items-center">
             <p className="mr-auto text-xs text-muted-foreground">{t("edit.created", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(profile.created_at)) })}</p>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || (role === "proveedor" && !selectedProps.size)}>
               {pending ? t("edit.submitting") : t("edit.submit")}
             </Button>
           </DialogFooter>
