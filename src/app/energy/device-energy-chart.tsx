@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,26 +14,10 @@ import {
   YAxis,
 } from "recharts";
 import {
+  formatPower,
   formatChartAxisTime,
   formatChartTooltipTime,
 } from "@/lib/format";
-
-/**
- * Histórico del device (WIK-342 v2) — correlación consumo vs cortes.
- *
- *   - Línea principal (sólida, AZUL): consumo por hora
- *     (kWh/h). Eje izquierdo.
- *   - Línea secundaria (sólida, NARANJA): voltaje (V). Eje derecho.
- *     Es donde se ven los cortes súbitos (caída de tensión) y sirve
- *     para buscar correlación con picos de consumo.
- *   - Líneas verticales ROJAS: cada corte de luz registrado (fired_at)
- *     dentro de la ventana. Así se ve de un vistazo si justo antes del
- *     corte hubo un pico de consumo o una caída de tensión.
- *
- * Eje X = tiempo, dominio fijo al rango seleccionado para que los
- * huecos de data se vean como franja vacía y no como "salto".
- */
-
 
 type Point = {
   ts: number;
@@ -61,68 +47,23 @@ export function DeviceEnergyChart({
   /** Cortes de luz de la property dueña de este device (para marcarlos). */
   outages?: OutageMark[];
 }) {
-  // Computar datos derivados para el chart:
-  //   - `metricValue`: consumo por hora (kWh delta).
-  //   - `voltage`: tensión (V) directa del snapshot.
-  //
-  // El kWh por hora se calcula como delta entre snapshots consecutivos
-  // (no es total_energy_kwh, que es acumulado).
-  const chartData = useMemo(() => {
-    const sorted = data.slice().sort((a, b) => a.ts - b.ts);
-
-    type Row = {
-      ts: number;
-      metricValue: number | null;
-      voltage: number | null;
-    };
-    const rows: Row[] = [];
-
-    for (let i = 0; i < sorted.length; i++) {
-      const p = sorted[i];
-      let metricValue: number | null = null;
-
-      // kWh por hora = delta con snapshot anterior, normalizado por
-      // las horas transcurridas. Si no hay anterior o el delta es
-      // negativo (reset del medidor), dejar null.
-      const prev = sorted[i - 1];
-      if (
-        prev &&
-        p.total_energy_kwh != null &&
-        prev.total_energy_kwh != null
-      ) {
-        const deltaKwh = p.total_energy_kwh - prev.total_energy_kwh;
-        const deltaHours = (p.ts - prev.ts) / (60 * 60 * 1000);
-        if (deltaKwh >= 0 && deltaHours > 0) {
-          metricValue = deltaKwh / deltaHours; // kWh/h
-        }
+  const t = useTranslations("energyPage.deviceCard");
+  const { chartData, peak } = useMemo(() => {
+    const rows = data.filter(p => p.ts >= windowStartMs && p.ts <= windowEndMs)
+      .sort((a,b) => a.ts - b.ts);
+    const chartData: {ts:number; power_w:number | null}[] = [];
+    let peak: {ts:number; power_w:number} | null = null;
+    for (const {ts, power_w} of rows) {
+      const previous = chartData.at(-1);
+      // Do not interpolate across missing hourly readings.
+      if (previous && ts - previous.ts > 90 * 60_000) {
+        chartData.push({ts: (previous.ts + ts) / 2, power_w:null});
       }
-
-      rows.push({ ts: p.ts, metricValue, voltage: p.voltage_v });
+      chartData.push({ts, power_w});
+      if (power_w != null && (!peak || power_w > peak.power_w)) peak = {ts, power_w};
     }
-
-    // Trailing anchor: si el último snapshot es reciente (dentro de la
-    // cadencia horaria del cron + slack), extender su valor hasta "ahora"
-    // para eliminar el hueco cosmético al borde del eje. Si es más viejo
-    // que ~90 min el device está offline / cron parado → dejamos hueco
-    // real (es información).
-    const last = rows[rows.length - 1];
-    if (last && last.ts < windowEndMs) {
-      const ageMs = windowEndMs - last.ts;
-      const FRESH_THRESHOLD_MS = 90 * 60 * 1000;
-      if (ageMs <= FRESH_THRESHOLD_MS) {
-        rows.push({
-          ts: windowEndMs,
-          metricValue: last.metricValue,
-          voltage: last.voltage,
-        });
-      } else {
-        rows.push({ ts: windowEndMs, metricValue: null, voltage: null });
-      }
-    }
-    return rows;
-  }, [data, windowEndMs]);
-
-  const metricLabel = "Consumo";
+    return {chartData, peak};
+  }, [data, windowStartMs, windowEndMs]);
 
   // Sólo marcamos cortes dentro de la ventana visible.
   const visibleOutages = useMemo(
@@ -132,7 +73,11 @@ export function DeviceEnergyChart({
   );
 
   return (
-    <div style={{ width: "100%", height: 200, minHeight: 200 }}>
+    <div className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+        {peak ? <span>{t("samplePeak")} · <strong>{formatPower(peak.power_w)}</strong> · {formatChartTooltipTime(peak.ts)}</span> : <span>{t("noSamples")}</span>}
+        {visibleOutages.length > 0 && <span className="text-destructive">{t("cutMarks", {count: visibleOutages.length})}</span>}
+      </div>
       <ResponsiveContainer width="100%" height={200}>
         <LineChart
           data={chartData}
@@ -152,56 +97,10 @@ export function DeviceEnergyChart({
             tickFormatter={(ms) => formatChartAxisTime(ms as number)}
             minTickGap={60}
           />
-          {/* Eje izquierdo: métrica (A o kWh/h) — AZUL */}
-          <YAxis
-            yAxisId="metric"
-            orientation="left"
-            tick={{ fontSize: 11 }}
-            tickFormatter={(v) => {
-              const n = Number(v);
-              return `${n.toLocaleString("es-UY", { maximumFractionDigits: 2 })}`;
-            }}
-            domain={[
-              (dataMin: number) =>
-                Math.max(0, Number(((dataMin ?? 0) * 0.9).toFixed(2))),
-              (dataMax: number) =>
-                Number(((dataMax ?? 0) * 1.1).toFixed(2)),
-            ]}
-            allowDecimals
-            width={56}
-          />
-          {/* Eje derecho: voltaje (V) — NARANJA */}
-          <YAxis
-            yAxisId="voltage"
-            orientation="right"
-            tick={{ fontSize: 11 }}
-            tickFormatter={(v) => `${Math.round(Number(v))}V`}
-            domain={[
-              // Piso en 0 para que las caídas súbitas (corte = ~0V) se
-              // vean como desplome hasta abajo, no recortadas.
-              0,
-              (dataMax: number) =>
-                Math.round(((dataMax ?? 240) * 1.05) / 5) * 5,
-            ]}
-            allowDecimals={false}
-            width={44}
-          />
-          <Tooltip
-            contentStyle={{
-              background: "var(--popover)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-md)",
-              fontSize: 12,
-            }}
-            labelFormatter={(ms) => formatChartTooltipTime(ms as number)}
-            formatter={(value, name) => {
-              const v = value as number;
-              if (name === "Voltaje") {
-                return [`${v.toFixed(0)} V`, name];
-              }
-              return [`${v.toFixed(3)} kWh/h`, metricLabel];
-            }}
-          />
+          <YAxis yAxisId="metric" width={66} tick={{fontSize: 11}} domain={[0, "auto"]}
+            tickFormatter={v => formatPower(Number(v))} />
+          <Tooltip labelFormatter={ms => formatChartTooltipTime(Number(ms))}
+            formatter={v => [formatPower(Number(v)), t("power")]} />
           {/* Marcas verticales de cortes de luz (rojas). */}
           {visibleOutages.map((o, i) => (
             <ReferenceLine
@@ -216,26 +115,17 @@ export function DeviceEnergyChart({
           ))}
           <Line
             yAxisId="metric"
-            type="monotone"
-            dataKey="metricValue"
-            name={metricLabel}
+            type="linear"
+            dataKey="power_w"
+            name={t("power")}
             stroke="oklch(0.62 0.22 245)"
             strokeWidth={2.5}
-            dot={false}
+            dot={chartData.length < 60 ? { r: 2 } : false}
             connectNulls={false}
             isAnimationActive={false}
           />
-          <Line
-            yAxisId="voltage"
-            type="monotone"
-            dataKey="voltage"
-            name="Voltaje"
-            stroke="oklch(0.7 0.22 45)"
-            strokeWidth={2}
-            dot={false}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
+          {peak && <ReferenceDot yAxisId="metric" x={peak.ts} y={peak.power_w}
+            r={5} fill="oklch(0.62 0.22 245)" stroke="var(--background)" strokeWidth={2} />}
         </LineChart>
       </ResponsiveContainer>
     </div>
