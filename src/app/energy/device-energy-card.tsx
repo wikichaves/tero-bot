@@ -129,8 +129,6 @@ export function DeviceEnergyCard({
     readError,
     tariff,
     currency,
-    todayKwh,
-    rangeKwh,
     rangeFirstSnapshotIso,
     rangeSnapshots,
     outages,
@@ -298,7 +296,7 @@ export function DeviceEnergyCard({
         {rangeSnapshots.length >= 1 && (
           <div className="mt-6 border-t pt-4">
             <p className="label-mono mb-1">
-              {t("power")} ·{" "}
+              {t("consumption")} · kWh ·{" "}
               {rangeLabel}
             </p>
             <DeviceEnergyChart
@@ -306,29 +304,6 @@ export function DeviceEnergyCard({
               windowStartMs={rangeStartMs}
               windowEndMs={nowMs}
               outages={outages}
-            />
-          </div>
-        )}
-
-        {(todayKwh != null || rangeKwh != null) && (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 border-t pt-4">
-            <Stat
-              label={t("consumptionToday")}
-              value={formatKwh(todayKwh)}
-              hint={
-                todayKwh != null
-                  ? (formatCost(todayKwh * tariff) ?? undefined)
-                  : undefined
-              }
-            />
-            <Stat
-              label={t("consumptionLast", { range: rangeLabel })}
-              value={formatKwh(rangeKwh)}
-              hint={
-                rangeKwh != null
-                  ? (formatCost(rangeKwh * tariff) ?? undefined)
-                  : undefined
-              }
             />
           </div>
         )}
