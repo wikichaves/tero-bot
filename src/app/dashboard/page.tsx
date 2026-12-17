@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { Reservation, Task } from "@/lib/types";
+import { AgendaTime } from "./agenda-time";
 import { AgendaNote } from "./agenda-note";
 import { ReservationRowActions } from "./reservation-row-actions";
 import { SensorAlarmsCard } from "./sensor-alarms-card";
@@ -377,7 +378,9 @@ async function NextStaysCard({
       }));
   }).sort((a, b) =>
     a.date.localeCompare(b.date) ||
-    (a.time || "99:99").localeCompare(b.time || "99:99") ||
+    (a.time || (a.dateField === "check_in" ? "16:00" : "99:99")).localeCompare(
+      b.time || (b.dateField === "check_in" ? "16:00" : "99:99")
+    ) ||
     Number(a.dateField === "check_in") - Number(b.dateField === "check_in")
   );
   return (
@@ -432,7 +435,7 @@ async function ReservationRow({
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[8rem_7rem_1fr_1.4fr_auto]">
       <div className="text-sm font-medium tabular-nums">
         {dateStr}
-        {time && <span className="ml-2 text-muted-foreground lg:ml-0 lg:block">{time.slice(0, 5)}</span>}
+        <AgendaTime key={time} id={row.id} arrival={arrival} time={time} />
       </div>
       <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
         ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"

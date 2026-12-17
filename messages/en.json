@@ -277,6 +277,8 @@
     "saveNote": "Save",
     "cancelNote": "Cancel",
     "noteError": "Could not save. Refresh before trying again.",
+    "setTime": "Set time",
+    "alarmResetError": "Time saved. Could not update the reminder.",
     "showMoreMovements": "Show more",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",
