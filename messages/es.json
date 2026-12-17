@@ -277,6 +277,8 @@
     "saveNote": "Guardar",
     "cancelNote": "Cancelar",
     "noteError": "No se pudo guardar. Actualizá la página antes de volver a intentar.",
+    "setTime": "Agregar hora",
+    "alarmResetError": "Horario guardado. No se pudo actualizar el recordatorio.",
     "showMoreMovements": "Ver más",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",
