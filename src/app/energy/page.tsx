@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SupplierEnergy } from "./supplier-energy";
 import { getTranslations, getLocale } from "next-intl/server";
 import { EnergyRangeSelector } from "./energy-toggle-group";
 import {
@@ -34,7 +34,7 @@ import {
 } from "@/lib/bills/enrich-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { requireProfile } from "@/lib/auth";
+import { requireEnergyProfile } from "@/lib/auth";
 import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { getActiveCountry, getCountryPropertyIds } from "@/lib/country";
 import { serverNow } from "@/lib/util/server-now";
@@ -138,7 +138,12 @@ export default async function EnergyPage({
   // WIK-94/166/167: profile + allowedIds antes que la fetch de Tuya
   // para que el Header pueda condicionar buttons admin y el filter
   // de devices use el scope correcto.
-  const profile = await requireProfile();
+  const profile = await requireEnergyProfile();
+  if (profile.role === "proveedor") {
+    return <SupplierEnergy profile={profile} start={rangeStartMs} end={nowMs}>
+      <Header range={range} isAdmin={false} />
+    </SupplierEnergy>;
+  }
   const allowedIds = await getAllowedPropertyIds(profile);
   const activeCountry = await getActiveCountry(allowedIds);
   const countryPropertyIds = await getCountryPropertyIds(activeCountry, allowedIds);
@@ -541,16 +546,6 @@ async function Header({
     <div className="flex flex-col gap-3">
         <div>
           <h1 className="text-4xl">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("subtitlePre")}
-            <Link
-              href="/admin/properties"
-              className="underline hover:text-foreground"
-            >
-              {t("subtitleLink")}
-            </Link>
-            {t("subtitlePost")}
-          </p>
         </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EnergyRangeSelector

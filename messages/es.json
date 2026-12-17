@@ -566,6 +566,8 @@
     }
   },
   "energyPage": {
+    "noMeterReadings": "Sin lecturas en este período.",
+    "noAssigned": "No hay casas asignadas.",
     "periodLabel": "Período",
     "title": "Energía",
     "subtitlePre": "Consumo en vivo por propiedad. Histórico vía snapshots horarios. Tarifa y moneda se configuran por propiedad en ",
