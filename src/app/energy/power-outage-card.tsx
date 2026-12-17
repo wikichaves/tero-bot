@@ -1,9 +1,8 @@
-import { AlertTriangle, Zap, ZapOff } from "lucide-react";
+import { AlertTriangle, ChevronRight, Zap, ZapOff } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -11,24 +10,32 @@ import { Badge } from "@/components/ui/badge";
 import { formatShortDateTime } from "@/lib/i18n/date";
 import type { PropertyOutageSummary } from "@/lib/energy/power-outage-history";
 
-/**
- * WIK-342: tarjeta "snapshot visual de cortes de luz" por propiedad, en
- * /energy. Muestra:
- *   - resumen: N cortes en la ventana (X micro / Y reales) + estado de tensión
- *   - timeline: cada corte con fecha/hora y duración (micro vs real)
- *
- * `locale` viene del server component padre (la vista es server-rendered).
- */
-export async function PowerOutageCard({
-  propertyName,
-  summary,
-  locale,
-}: {
-  propertyName: string;
-  summary: PropertyOutageSummary;
+export async function PowerOutageCard({ rows, locale }: {
+  rows: { id: string; name: string; summary: PropertyOutageSummary }[];
   locale: string;
 }) {
   const t = await getTranslations("powerOutageCard");
+  return (
+    <Card className="gap-2 py-4">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Zap className="size-4 text-status-warning" />
+          {t("heading")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="divide-y tabular-nums">
+        {rows.map(row => <OutageRow key={row.id} propertyName={row.name} summary={row.summary} locale={locale} t={t} />)}
+      </CardContent>
+    </Card>
+  );
+}
+
+function OutageRow({propertyName, summary, locale, t}: {
+  propertyName: string;
+  summary: PropertyOutageSummary;
+  locale: string;
+  t: Awaited<ReturnType<typeof getTranslations<"powerOutageCard">>>;
+}) {
   const { outages, totalOutages, microOutages, realOutages, voltage } = summary;
 
   // Estado de tensión: sana / baja / sin datos. Umbrales pensados para redes
@@ -46,26 +53,28 @@ export async function PowerOutageCard({
     return t("days", { n: Math.round((h / 24) * 10) / 10 });
   }
 
+  const latest = outages.find(o => o.durationMin == null) ?? outages[0];
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Zap className="h-4 w-4 text-status-warning" />
-          {t("title", { property: propertyName })}
-        </CardTitle>
-        <CardDescription>
-          {totalOutages === 0
-            ? t("noneInWindow")
-            : t("summary", {
-                total: totalOutages,
-                micro: microOutages,
-                real: realOutages,
-              })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <details className="group">
+      <summary className="grid cursor-pointer list-none grid-cols-[1rem_1fr_auto] items-center gap-x-2 gap-y-0.5 py-2.5 text-sm sm:grid-cols-[1rem_1fr_7rem_10rem_5rem] [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 text-muted-foreground group-open:rotate-90" />
+        <span className="font-medium">{propertyName}</span>
+        <span className="text-xs text-muted-foreground">{t("count", {total: totalOutages})}</span>
+        {latest && <>
+          <span className="col-start-2 text-xs text-muted-foreground sm:col-start-auto">
+            {formatShortDateTime(new Date(latest.firedAt), locale)}
+          </span>
+          <span className={latest.durationMin == null ? "text-right text-xs font-semibold text-destructive" : "text-right text-xs"}>
+            {fmtDuration(latest.durationMin)}
+          </span>
+        </>}
+      </summary>
+      <div className="grid gap-2 pb-3 pl-6">
+        <span className="text-xs text-muted-foreground">
+          {totalOutages ? t("summary", {total: totalOutages, micro: microOutages, real: realOutages}) : t("noneInWindow")}
+        </span>
         {/* Estado de tensión */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        {(voltage.current != null || voltage.median != null) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="text-muted-foreground">{t("voltageLabel")}</span>
           {voltage.current != null ? (
             <span className="font-mono tabular-nums">
@@ -104,15 +113,15 @@ export async function PowerOutageCard({
               {t(`voltageState.${voltageTone}` as const)}
             </Badge>
           )}
-        </div>
+        </div>}
 
         {/* Timeline de cortes */}
         {outages.length > 0 && (
           <ul className="flex flex-col gap-1.5">
-            {outages.slice(0, 12).map((o, i) => (
+            {outages.map((o, i) => (
               <li
                 key={`${o.firedAt}-${i}`}
-                className="flex items-center justify-between gap-3 rounded-md border border-border/60 px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-3 py-1 text-sm"
               >
                 <span className="flex items-center gap-2">
                   {o.micro ? (
@@ -137,7 +146,7 @@ export async function PowerOutageCard({
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }

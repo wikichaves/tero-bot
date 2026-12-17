@@ -489,16 +489,10 @@ export default async function EnergyPage({
     <div className="flex flex-col gap-6">
       <Header range={range} isAdmin={isAdmin} />
       {outageCards.length > 0 && (
-        <div className="flex flex-col gap-3">
-          {outageCards.map(({ prop, summary }) => (
-            <PowerOutageCard
-              key={prop.id}
-              propertyName={prop.name}
-              summary={summary!}
-              locale={localeForFmt}
-            />
-          ))}
-        </div>
+        <PowerOutageCard
+          rows={outageCards.map(({ prop, summary }) => ({ id: prop.id, name: prop.name, summary: summary! }))}
+          locale={localeForFmt}
+        />
       )}
 
       <NoMeterProperties properties={propertiesWithoutMeters} />

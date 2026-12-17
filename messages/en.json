@@ -1527,6 +1527,8 @@
     "refreshing": "Refreshing…"
   },
   "powerOutageCard": {
+    "heading": "Power outages · Last 60 days",
+    "count": "{total, plural, one {# outage} other {# outages}}",
     "title": "Power outages · {property}",
     "summary": "{total} outages in 60 days · {micro} micro · {real} real",
     "noneInWindow": "No outages in the last 60 days.",

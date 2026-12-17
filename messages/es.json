@@ -1527,6 +1527,8 @@
     "refreshing": "Actualizando…"
   },
   "powerOutageCard": {
+    "heading": "Cortes de luz · Últimos 60 días",
+    "count": "{total, plural, one {# corte} other {# cortes}}",
     "title": "Cortes de luz · {property}",
     "summary": "{total} cortes en 60 días · {micro} micro · {real} reales",
     "noneInWindow": "Sin cortes en los últimos 60 días.",
