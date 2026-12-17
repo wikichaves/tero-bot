@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,12 +16,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { PropertyThumb } from "@/components/property-thumb";
-import type { Property } from "@/lib/types";
+import type { Property as BaseProperty } from "@/lib/types";
 import {
   getThumbnailUploadTicket,
   notifyPropertyThumbnailUploaded,
   upsertProperty,
 } from "./actions";
+
+type Property = BaseProperty & { thumbnailVersion?: string };
 
 export function NewPropertyDialog() {
   const t = useTranslations("adminPropertyForm");
@@ -177,9 +179,10 @@ function PropertyForm({
   const currency =
     COUNTRIES.find((c) => c.key === country)?.currency ?? "UYU";
   const [thumbFile, setThumbFile] = useState<File | null>(null);
-  // Bumps when the user picks a new file → forces <PropertyThumb> to re-fetch
-  // so the local preview shows the new image after upload.
-  const [thumbVersion, setThumbVersion] = useState(0);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -280,7 +283,6 @@ function PropertyForm({
           return;
         }
         await notifyPropertyThumbnailUploaded();
-        setThumbVersion((v) => v + 1);
       }
       toast.success(
         property ? t("toast.propertyUpdated") : t("toast.propertyCreated"),
@@ -299,10 +301,13 @@ function PropertyForm({
       </DialogHeader>
       <div className="grid gap-4 py-4">
         <div className="flex items-center gap-3">
-          {property?.id ? (
+          {preview ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={preview} alt={name} className="size-14 shrink-0 rounded-md object-cover" />
+          ) : property?.id ? (
             <PropertyThumb
               propertyId={property.id}
-              cacheBuster={String(thumbVersion)}
+              cacheBuster={property.thumbnailVersion}
               size="md"
               alt={name}
             />
@@ -315,9 +320,11 @@ function PropertyForm({
               id="thumb"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) =>
-                setThumbFile(e.target.files?.[0] ?? null)
-              }
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setThumbFile(file);
+                setPreview(file ? URL.createObjectURL(file) : null);
+              }}
               className="mt-1 cursor-pointer"
             />
             <p className="mt-1 text-xs text-muted-foreground">

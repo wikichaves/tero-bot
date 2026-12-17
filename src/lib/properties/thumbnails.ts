@@ -7,8 +7,7 @@
  * thumbnail yet — callers should use `<img onError>` (via PropertyThumb) to
  * fall back to a placeholder when Storage 404s.
  *
- * The `v` cache-buster (using created_at as a stable-but-property-specific
- * value) means a freshly-uploaded thumbnail shows up immediately even if a
+ * The `v` cache-buster (using the storage object’s updated_at) means a freshly-uploaded thumbnail shows up immediately even if a
  * previous version was cached by the browser.
  */
 

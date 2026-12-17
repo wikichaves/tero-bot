@@ -22,15 +22,15 @@ export function PropertyThumb({
   eager = false,
 }: {
   propertyId: string;
-  /** Any string that changes when the thumbnail does — e.g. property's
-   *  created_at, or a manually-bumped revision number. */
+  /** Any string that changes when the thumbnail does — e.g. the file's
+   *  updated_at, or a manually-bumped revision number. */
   cacheBuster?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "cover";
   alt?: string;
   className?: string;
   eager?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = propertyThumbnailUrl(propertyId, cacheBuster);
   const dimClass = {
     xs: "h-6 w-6",
@@ -47,7 +47,7 @@ export function PropertyThumb({
     cover: "h-10 w-10",
   }[size];
 
-  if (failed || !url) {
+  if (!url || failedUrl === url) {
     return (
       <div
         className={cn(dimClass, "flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground", className)}
@@ -62,7 +62,7 @@ export function PropertyThumb({
     <div className={cn(dimClass, "relative shrink-0 overflow-hidden rounded-md", className)}>
       <Image src={url} alt={alt} fill loading={eager ? "eager" : "lazy"}
         sizes={size === "cover" ? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px" : size === "xs" ? "32px" : size === "sm" ? "96px" : size === "md" ? "64px" : "112px"}
-        className="object-cover" onError={() => setFailed(true)} />
+        className="object-cover" onError={() => setFailedUrl(url)} />
     </div>
   );
 }
