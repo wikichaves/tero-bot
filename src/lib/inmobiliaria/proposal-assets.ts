@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { propertyThumbnailUrl } from '@/lib/properties/thumbnails';
-import { bosqueCover, surroundings } from './photos';
+import { bosqueCover, interiors, surroundings } from './photos';
 import type { TenantProposal } from './proposal';
 
-export type ProposalAssets = { covers: Map<string, Uint8Array>; surroundings: Uint8Array[] };
+export type ProposalAssets = { rooms: Map<string, Uint8Array[]>; covers: Map<string, Uint8Array>; surroundings: Uint8Array[] };
 
 async function boundedImage(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: 'error', cache: 'no-store' });
@@ -47,11 +47,23 @@ export async function loadProposalAssets(proposal: TenantProposal): Promise<Prop
       covers.set(house.propertyId, await jpeg(await boundedImage(url)));
     }));
   }
+  const rooms = new Map<string, Uint8Array[]>();
+  for (const house of houses) {
+    const photos = interiors(house.propertyId);
+    if (!photos.length) continue;
+    const images: Uint8Array[] = [];
+    for (const { src } of photos) {
+      const bytes = await readFile(path.join(process.cwd(), 'public', src));
+      images.push(images.length === 0 ? await jpeg(bytes) : await sharp(bytes)
+        .rotate().resize(600, 660, { fit: 'cover' }).jpeg({ quality: 82 }).toBuffer());
+    }
+    rooms.set(house.propertyId, images);
+  }
   const gallery: Uint8Array[] = [];
   if (houses.some(h => h.sharedPhotos)) {
     for (const photo of surroundings) {
       gallery.push(await jpeg(await readFile(path.join(process.cwd(), 'public', photo.src))));
     }
   }
-  return { covers, surroundings: gallery };
+  return { covers, rooms, surroundings: gallery };
 }

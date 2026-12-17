@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from 'pdf-lib';
 import { nights } from './pricing';
-import { surroundings } from './photos';
+import { interiors, surroundings } from './photos';
 import type { TenantProposal, TenantOption, ProposalText } from './proposal';
 import type { ProposalAssets } from './proposal-assets';
 
@@ -151,6 +151,25 @@ export async function renderProposalPdf(proposal: TenantProposal, assets: Propos
     const locationNote = option.houses[0].locationNote;
     top = text(p, locationNote, M, top + 2, 8, regular, CW, muted, 2) + 5;
     if (proposal.search.infants) text(p, t('proposal.infantsNote'), M, top, 8, regular, CW, muted, 2);
+  }
+  const shown = new Set<string>();
+  for (const house of proposal.options.flatMap(option => option.houses)) {
+    const id = house.propertyId;
+    const rooms = assets.rooms.get(id);
+    if (!rooms?.length || shown.has(id)) continue;
+    shown.add(id);
+    const { p, top } = page(t('gallery.label', { house: house.name }), false);
+    const captions = interiors(id);
+    const cell = (CW - 24) / 3;
+    for (const [i, bytes] of rooms.entries()) {
+      const image = await pdf.embedJpg(bytes);
+      const width = i === 0 ? CW : cell;
+      const height = width * image.height / image.width;
+      const x = i === 0 ? M : M + (i - 1) * (cell + 12);
+      const y = i === 0 ? top : top + CW * 9 / 16 + 40;
+      p.drawImage(image, { x, y: H - y - height, width, height });
+      text(p, t(`gallery.${captions[i].caption}`), x, y + height + 7, 10, regular, width, muted, 2);
+    }
   }
   if (gallery.length) {
     const { p, top } = page(t('proposal.photos'), false);

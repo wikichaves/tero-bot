@@ -92,7 +92,7 @@ test('rendered PDF embeds every cover and shared photo without source links or i
   const { options, request } = fixture();
   const proposal = tenantProposal(options, { ...request, agency: 'Inmobiliaria María 🏡', phone: '+598 99 123 456' }, t);
   const image = await sharp({ create: { width: 160, height: 90, channels: 3, background: '#aabbcc' } }).jpeg().toBuffer();
-  const assets = { covers: new Map(proposal.options[0].houses.map(h => [h.propertyId, image])), surroundings: Array.from({ length: 6 }, () => image) };
+  const assets = { rooms: new Map<string, Uint8Array[]>(), covers: new Map(proposal.options[0].houses.map(h => [h.propertyId, image])), surroundings: Array.from({ length: 6 }, () => image) };
   const bytes = await renderProposalPdf(proposal, assets, t, 'es', new Date('2026-12-13T01:00:00Z'));
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   assert.equal(doc.getPageCount(), 2);
