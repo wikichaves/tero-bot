@@ -475,7 +475,6 @@ export default async function EnergyPage({
   const rangeLabel = t(`ranges.${range}` as const);
 
   const localeForFmt = (await getLocale?.()) ?? "es";
-  const propertiesWithoutMeters = properties.filter((property) => !devicesWithContext.some((device) => device.property?.id === property.id));
 
   const outageCards = properties
     .map((prop) => ({ prop, summary: outageSummaries.get(prop.id) }))
@@ -494,8 +493,6 @@ export default async function EnergyPage({
           locale={localeForFmt}
         />
       )}
-
-      <NoMeterProperties properties={propertiesWithoutMeters} />
 
       {devicesWithContext.length === 0 ? (
         <Card>
@@ -602,9 +599,4 @@ async function FxFooter({ rates }: { rates: Map<string, FxRate> }) {
       </em>
     </p>
   );
-}
-
-function NoMeterProperties({ properties }: { properties: Array<{ id: string; name: string; padron: string | null }> }) {
-  if (properties.length === 0) return null;
-  return <Card><CardContent className="space-y-2 pt-6"><p className="text-sm font-medium">Propiedades sin medidor Tuya</p><div className="grid gap-2 sm:grid-cols-2">{properties.map((property) => <div key={property.id} className="rounded-md border border-border/60 px-3 py-2 text-sm"><span className="font-medium">{property.name}</span><span className="ml-2 text-muted-foreground">Padrón: {property.padron ?? "pendiente de cargar"}</span></div>)}</div></CardContent></Card>;
 }
