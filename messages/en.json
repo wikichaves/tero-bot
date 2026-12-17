@@ -1,5 +1,8 @@
 {
-  "noAccess": { "message": "Your account does not have dashboard access.", "signOut": "Sign out" },
+  "noAccess": {
+    "message": "Your account does not have dashboard access.",
+    "signOut": "Sign out"
+  },
   "roleLabels": {
     "admin": "Admin",
     "gestor": "Manager",
@@ -718,7 +721,9 @@
       "supplierHint": "Keeps the account and assigned outage alerts. Dashboard access, Telegram and push subscriptions are removed. Select at least one house.",
       "roleSelfHint": "You can't change your own role.",
       "telegramChatId": "Telegram chat_id (optional)",
-      "telegramChatIdHint": "For the ops bot. The person sends /start to @tero_ops_bot and it replies with this number; paste it here to authorize them. Empty = no Telegram."
+      "telegramChatIdHint": "For the ops bot. The person sends /start to @tero_ops_bot and it replies with this number; paste it here to authorize them. Empty = no Telegram.",
+      "powerOutageAlerts": "Receive WhatsApp power outage alerts",
+      "powerOutageAlertsHint": "Includes outage and restoration alerts for assigned houses."
     },
     "toast": {
       "created": "User created.",
@@ -748,7 +753,11 @@
         "can": "View own tasks, report tasks and update the status of own tasks.",
         "cannot": "View others’ tasks, reservations, availability, finances, cameras or administration."
       },
-      "proveedor": {"scope": "Assigned houses", "can": "Receive selected power outage and restoration alerts on WhatsApp.", "cannot": "No dashboard or bot commands."},
+      "proveedor": {
+        "scope": "Assigned houses",
+        "can": "Receive selected power outage and restoration alerts on WhatsApp.",
+        "cannot": "No dashboard or bot commands."
+      },
       "agency": {
         "scope": "Granted to the active agency",
         "can": "View availability and rates; search stays.",

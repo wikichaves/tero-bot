@@ -27,9 +27,9 @@ const columns: { key: SortKey; className?: string }[] = [
   { key: "email", className: "w-[24%]" },
   { key: "properties", className: "w-[23%]" },
 ];
-export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, botWhatsappNumber }: {
+export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, botWhatsappNumber, receivesPowerOutageAlerts }: {
  profiles: Profile[]; allProperties: Pick<Property, "id" | "name">[];
- scopedByProfile: Record<string, string[]>; selfId: string; botWhatsappNumber: string | null;
+ scopedByProfile: Record<string, string[]>; selfId: string; botWhatsappNumber: string | null; receivesPowerOutageAlerts: Record<string, boolean | "partial">;
 }) {
  const roleLabel = useTranslations("roleLabels");
  const t = useTranslations("usersPage");
@@ -101,6 +101,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                       allProperties={allProperties}
                       scopedPropertyIds={scopedIds}
                       botWhatsappNumber={botWhatsappNumber}
+                      receivesPowerOutageAlerts={receivesPowerOutageAlerts[p.id] ?? false}
                     />
                   </div>
                 </CardContent>
@@ -161,6 +162,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                         allProperties={allProperties}
                         scopedPropertyIds={scopedIds}
                         botWhatsappNumber={botWhatsappNumber}
+                      receivesPowerOutageAlerts={receivesPowerOutageAlerts[p.id] ?? false}
                       />
                     </TableCell>
                   </TableRow>

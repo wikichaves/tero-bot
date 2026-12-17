@@ -362,6 +362,69 @@ export async function setProfileProperties(input: {
   return { ok: true };
 }
 
+/** Admin-only preference backed by the existing alarm recipient assignments. */
+export async function setPowerOutageWhatsAppAlerts(profileId: string, enabled: boolean) {
+  await requireRole(["admin"]);
+  const id = z.string().uuid().safeParse(profileId);
+  if (!id.success || typeof enabled !== "boolean") return { error: "Usuario inválido." };
+  const admin = createAdminClient();
+  const { data: target, error: targetError } = await admin
+    .from("profiles").select("id, role").eq("id", profileId).single();
+  if (targetError || !target || !["admin", "gestor", "proveedor"].includes(target.role)) {
+    return { error: "Rol no habilitado para estas alertas." };
+  }
+  const { data: grants, error: grantsError } = await admin
+    .from("profile_properties").select("property_id").eq("profile_id", profileId);
+  if (grantsError) return { error: grantsError.message };
+  const propertyIds = (grants ?? []).map((r) => r.property_id as string);
+  let rulesQuery = admin.from("alarm_rules")
+    .select("id, property_id").eq("metric", "power_outage").eq("enabled", true);
+  if (target.role !== "admin") {
+    if (!propertyIds.length) return { error: "El usuario no tiene casas asignadas." };
+    rulesQuery = rulesQuery.in("property_id", propertyIds);
+  }
+  const { data: rules, error: rulesError } = await rulesQuery;
+  if (rulesError) return { error: rulesError.message };
+  if (!rules?.length) return { error: "No hay reglas activas de cortes de luz." };
+  const ruleIds = rules.map((r) => r.id as string);
+  const { data: current, error: currentError } = await admin
+    .from("alarm_rule_recipients").select("rule_id, profile_id").in("rule_id", ruleIds);
+  if (currentError) return { error: currentError.message };
+  const byRule = new Map<string, string[]>();
+  for (const row of current ?? []) byRule.set(row.rule_id, [...(byRule.get(row.rule_id) ?? []), row.profile_id]);
+  const additions: {rule_id:string; profile_id:string}[] = [];
+  const removals: string[] = [];
+  const legacy = ruleIds.filter(ruleId => !byRule.has(ruleId));
+  if (legacy.length) {
+    const fallback = await admin.from("profiles").select("id").in("role", ["admin", "gestor"]).not("whatsapp", "is", null);
+    if (fallback.error) return { error: fallback.error.message };
+    for (const ruleId of legacy) {
+      const ids = new Set((fallback.data ?? []).map(p => p.id as string));
+      if (ids.has(profileId) === enabled) continue;
+      if (enabled) ids.add(profileId); else ids.delete(profileId);
+      if (!ids.size) return {error: "Agregá otro destinatario antes de quitar al último."};
+      for (const recipient of ids) additions.push({rule_id:ruleId, profile_id:recipient});
+    }
+  }
+  for (const [ruleId, ids] of byRule) {
+    if (enabled && !ids.includes(profileId)) additions.push({rule_id:ruleId, profile_id:profileId});
+    if (!enabled && ids.includes(profileId)) {
+      if (ids.length === 1) return {error: "Agregá otro destinatario antes de quitar al último."};
+      removals.push(ruleId);
+    }
+  }
+  if (additions.length) {
+    const {error} = await admin.from("alarm_rule_recipients").upsert(additions, {onConflict:"rule_id,profile_id", ignoreDuplicates:true});
+    if (error) return {error:error.message};
+  }
+  if (removals.length) {
+    const {error} = await admin.from("alarm_rule_recipients").delete().eq("profile_id",profileId).in("rule_id",removals);
+    if (error) return {error:error.message};
+  }
+  revalidatePath("/admin/users");
+  return { ok: true };
+}
+
 export async function deleteUser(id: string) {
   const me = await requireRole(["admin"]);
   if (id === me.id) {

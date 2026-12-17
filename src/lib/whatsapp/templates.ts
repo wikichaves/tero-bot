@@ -816,7 +816,33 @@ export const dailyEnergyReport: WhatsAppTemplate = {
     example: { body_text: [["Consumo de ayer: 18 kWh", `https://${BRAND_HOST}/energy`]] } }],
 };
 
+export const leakageTemplates: WhatsAppTemplate[] = [
+  {
+    name: "current_leakage_detected",
+    language: "es",
+    category: "UTILITY",
+    description: "Detección de fuga por la llave. Propiedad y fecha/hora local.",
+    components: [{
+      type: "BODY",
+      text: "Alerta eléctrica en {{1}}. La llave reportó una fuga de corriente el {{2}}. Se requiere revisión por un electricista.",
+      example: { body_text: [["Casa A", "17/12/2026 a las 16:37:53"]] },
+    }, { type: "FOOTER", text: brandedFooter("Energía") }],
+  },
+  {
+    name: "current_leakage_signal_cleared",
+    language: "es",
+    category: "UTILITY",
+    description: "Resumen de fuga y retorno de la señal a cero. No confirma seguridad.",
+    components: [{
+      type: "BODY",
+      text: "Alerta eléctrica en {{1}}. La llave reportó una fuga de corriente el {{2}}. La señal volvió a cero el {{3}}. Esto no confirma que la instalación sea segura. Se requiere revisión por un electricista.",
+      example: { body_text: [["Casa A", "17/12/2026 a las 16:37:53", "17/12/2026 a las 16:38:04"]] },
+    }, { type: "FOOTER", text: brandedFooter("Energía") }],
+  },
+];
+
 export const allTemplates: WhatsAppTemplate[] = [
+  ...leakageTemplates,
   taskStatusUpdate,
   dailyEnergyReport,
   // guestCheckinCode → DESHABILITADO, ver nota arriba.

@@ -16,10 +16,14 @@ import { submitAllTemplates } from "@/lib/whatsapp/templates-submit";
  * Returns:
  *   { total, submitted, failed, results: [{ name, ok, template_id?, status?, error? }] }
  */
-export async function POST() {
+export async function POST(request: Request) {
   await requireRole(["admin"]);
+  const scope = new URL(request.url).searchParams.get("scope") ?? "all";
+  if (scope !== "all" && scope !== "leakage") {
+    return NextResponse.json({ error: "Invalid scope" }, { status: 400 });
+  }
   try {
-    const result = await submitAllTemplates();
+    const result = await submitAllTemplates(scope);
     return NextResponse.json(result);
   } catch (e) {
     return NextResponse.json(

@@ -1,5 +1,8 @@
 {
-  "noAccess": { "message": "Tu cuenta no tiene acceso al panel.", "signOut": "Cerrar sesión" },
+  "noAccess": {
+    "message": "Tu cuenta no tiene acceso al panel.",
+    "signOut": "Cerrar sesión"
+  },
   "roleLabels": {
     "admin": "Administrador",
     "gestor": "Gestor",
@@ -718,7 +721,9 @@
       "supplierHint": "Conserva su cuenta y las alertas de corte asignadas. Pierde acceso al panel, Telegram y notificaciones push. Elegí al menos una casa.",
       "roleSelfHint": "No podés cambiar tu propio rol.",
       "telegramChatId": "Telegram chat_id (opcional)",
-      "telegramChatIdHint": "Para el bot de operación. La persona le manda /start a @tero_ops_bot y el bot le devuelve este número; pegalo acá para autorizarla. Vacío = sin Telegram."
+      "telegramChatIdHint": "Para el bot de operación. La persona le manda /start a @tero_ops_bot y el bot le devuelve este número; pegalo acá para autorizarla. Vacío = sin Telegram.",
+      "powerOutageAlerts": "Recibir alertas de cortes de luz por WhatsApp",
+      "powerOutageAlertsHint": "Incluye avisos de corte y restablecimiento en las casas asignadas."
     },
     "toast": {
       "created": "Usuario creado.",
@@ -748,7 +753,11 @@
         "can": "Ver sus tareas, reportar tareas y actualizar el estado de las propias.",
         "cannot": "Ver tareas de otros, reservas, disponibilidad, finanzas, cámaras o administración."
       },
-      "proveedor": {"scope": "Casas asignadas", "can": "Recibir por WhatsApp avisos de corte y restablecimiento seleccionados.", "cannot": "Sin panel ni comandos del bot."},
+      "proveedor": {
+        "scope": "Casas asignadas",
+        "can": "Recibir por WhatsApp avisos de corte y restablecimiento seleccionados.",
+        "cannot": "Sin panel ni comandos del bot."
+      },
       "agency": {
         "scope": "Habilitadas para la agencia activa",
         "can": "Consultar disponibilidad y tarifas; buscar estadías.",
