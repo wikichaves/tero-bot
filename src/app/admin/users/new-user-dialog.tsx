@@ -1,5 +1,7 @@
 "use client";
 
+import { TelegramFields } from "./telegram-fields";
+
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -185,20 +187,7 @@ export function NewUserDialog({
                 ))}
               </select>
             </div>
-            {/* WIK-311: chat_id de Telegram (opcional al crear — normalmente
-                se carga después, cuando la persona manda /start al bot). */}
-            <div className="grid gap-2">
-              <Label htmlFor="telegram_chat_id">{t("fields.telegramChatId")}</Label>
-              <Input
-                id="telegram_chat_id" disabled={role === "proveedor"}
-                name="telegram_chat_id"
-                inputMode="numeric"
-                placeholder="123456789"
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("fields.telegramChatIdHint")}
-              </p>
-            </div>
+            <TelegramFields role={role} />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={pending || (["agency", "proveedor"].includes(role) && !selectedProps.size)}>

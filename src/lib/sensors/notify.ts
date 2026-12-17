@@ -1,3 +1,4 @@
+import { loadAlertDestinations } from "@/lib/telegram/alert-destinations";
 import { coversAdmin, batchCovered } from "./alarm-routing";
 import { supplierRecipients } from "./supplier";
 import "server-only";
@@ -435,10 +436,14 @@ async function routeEvent(ev: EvaluatedEvent, batch?: {adminAccepted: boolean}):
   }
 
   if (batch) return anySent;
+  const destinations = await loadAlertDestinations(admin).catch(() => {
+    console.warn("Could not load Telegram alert preferences");
+    return null;
+  });
   let telegramSent = false;
   let adminTelegramSent = false;
   try {
-    const chatId = getAdminChatId();
+    const chatId = destinations?.admin;
     if (chatId && !adminAccepted) {
       const p = pushForEvent(ev);
       const res = await sendTelegramMessage({
@@ -472,18 +477,7 @@ async function routeEvent(ev: EvaluatedEvent, batch?: {adminAccepted: boolean}):
       const text =
         `<b>${escapeHtml(p.title)}</b>\n\n${escapeHtml(p.body)}\n\n` +
         `<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`;
-      const { data: opsRows } = await admin
-        .from("profiles")
-        .select("telegram_chat_id")
-        .in("role", ["admin", "gestor"])
-        .not("telegram_chat_id", "is", null);
-      const chatIds = Array.from(
-        new Set(
-          (opsRows ?? [])
-            .map((r) => (r as { telegram_chat_id: number | null }).telegram_chat_id)
-            .filter((v): v is number => typeof v === "number"),
-        ),
-      );
+      const chatIds = Array.from(destinations?.ops.keys() ?? []);
       for (const cid of chatIds) {
         if (cid === adminChat && (adminAccepted || adminTelegramSent)) continue;
         const res = await sendTelegramMessage({
@@ -598,10 +592,14 @@ export async function notifyAlarmEventsBatch(
     `<b>🏠 ${escapeHtml(title)}</b>\n\n` +
     bodyLines.map((l) => escapeHtml(l)).join("\n") +
     `\n\n<a href="https://${APP_HOST}/rooms">Ver ambientes</a>`;
+  const destinations = await loadAlertDestinations(admin).catch(() => {
+    console.warn("Could not load Telegram alert preferences");
+    return null;
+  });
   let telegramSent = false;
   let adminTelegramSent = false;
   try {
-    const chatId = getAdminChatId();
+    const chatId = destinations?.admin;
     if (chatId && !adminCovered) {
       const res = await sendTelegramMessage({
         chatId,
@@ -617,18 +615,7 @@ export async function notifyAlarmEventsBatch(
   try {
     const opsToken = getOpsBotToken();
     if (opsToken) {
-      const { data: opsRows } = await admin
-        .from("profiles")
-        .select("telegram_chat_id")
-        .in("role", ["admin", "gestor"])
-        .not("telegram_chat_id", "is", null);
-      const chatIds = Array.from(
-        new Set(
-          (opsRows ?? [])
-            .map((r) => (r as { telegram_chat_id: number | null }).telegram_chat_id)
-            .filter((v): v is number => typeof v === "number"),
-        ),
-      );
+      const chatIds = Array.from(destinations?.ops.keys() ?? []);
       for (const cid of chatIds) {
         if (cid === adminChat && (adminCovered || adminTelegramSent)) continue;
         const res = await sendTelegramMessage({

@@ -24,6 +24,7 @@ export type Profile = {
    *  este número, y el admin lo carga acá para autorizarla. `null` = sin
    *  Telegram vinculado. */
   telegram_chat_id?: number | null;
+  telegram_alerts?: boolean;
 };
 
 export type Property = {

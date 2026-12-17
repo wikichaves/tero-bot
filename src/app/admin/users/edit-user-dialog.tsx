@@ -1,5 +1,7 @@
 "use client";
 
+import { TelegramFields } from "./telegram-fields";
+
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -80,6 +82,7 @@ export function EditUserDialog({
         whatsapp: String(formData.get("whatsapp") ?? ""),
         language: String(formData.get("language") ?? ""),
         telegram_chat_id,
+        telegram_alerts: formData.has("telegram_alerts"),
         // WIK-248: si es self no mandamos role (no se puede auto-cambiar);
         // sino mandamos el rol elegido en el select.
         role: isSelf ? undefined : role,
@@ -221,23 +224,7 @@ export function EditUserDialog({
                 ))}
               </select>
             </div>
-            {/* WIK-311: chat_id de Telegram para el bot de operación
-                (@tero_ops_bot). La persona le manda /start al bot y el bot
-                le devuelve este número; el admin lo pega acá para
-                autorizarla. Vacío = desvincular. */}
-            <div className="grid gap-2">
-              <Label htmlFor="telegram_chat_id">{t("fields.telegramChatId")}</Label>
-              <Input
-                id="telegram_chat_id" disabled={role === "proveedor"}
-                name="telegram_chat_id"
-                inputMode="numeric"
-                defaultValue={profile.telegram_chat_id?.toString() ?? ""}
-                placeholder="123456789"
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("fields.telegramChatIdHint")}
-              </p>
-            </div>
+            <TelegramFields role={role} initialId={profile.telegram_chat_id} enabled={profile.telegram_alerts} />
           </div>
           <DialogFooter className="m-0 shrink-0 items-center">
             <p className="mr-auto text-xs text-muted-foreground">{t("edit.created", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(profile.created_at)) })}</p>
