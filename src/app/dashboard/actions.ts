@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { requireRole } from "@/lib/auth";
 import { normalizePhone } from "@/lib/whatsapp";
 
@@ -181,4 +182,25 @@ export async function updateReservation(input: {
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/reservations/${parsed.data.id}`);
   return { ok: true };
+}
+
+export async function saveAgendaNote(id: string, previous: string | null, note: string) {
+  const profile = await requireRole(["admin", "gestor"]);
+  const input = z.object({
+    id: z.string().uuid(),
+    previous: z.string().nullable(),
+    note: z.string().trim().max(2000),
+  }).safeParse({ id, previous, note });
+  if (!input.success) return false;
+  const allowed = await getAllowedPropertyIds(profile);
+  if (allowed?.length === 0) return false;
+  let query = createAdminClient().from("reservations")
+    .update({ notes: input.data.note || null }).eq("id", id);
+  if (allowed) query = query.in("property_id", allowed);
+  query = previous === null ? query.is("notes", null) : query.eq("notes", previous);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error || !data) return false;
+  revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/reservations/${id}`);
+  return true;
 }

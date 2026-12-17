@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { Reservation, Task } from "@/lib/types";
+import { AgendaNote } from "./agenda-note";
 import { ReservationRowActions } from "./reservation-row-actions";
 import { SensorAlarmsCard } from "./sensor-alarms-card";
 import { EnergySummaryCard } from "./energy-summary-card";
@@ -472,6 +473,7 @@ async function ReservationRow({
         </Link>
       </div>
       <ReservationRowActions reservation={row} />
+      <AgendaNote id={row.id} notes={row.notes} />
     </li>
   );
 }
