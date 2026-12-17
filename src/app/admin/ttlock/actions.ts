@@ -1,5 +1,8 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+import { sendKapsoText } from "@/lib/whatsapp";
+import { confirmedRecipient, firstCreation, gateRecipient } from "@/lib/ttlock/share";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,6 +31,8 @@ export async function manage(
 ): Promise<{
   status: "verified" | "uncertain" | "invalid" | "blocked";
   pin?: string;
+  creationId?: string;
+  recipient?: ReturnType<typeof gateRecipient>;
 }> {
   const actor = await requireRole(["admin"]);
   const parsed = request.safeParse(input);
@@ -57,7 +62,7 @@ export async function manage(
       ? (
           await db
             .from("profiles")
-            .select("full_name")
+            .select("full_name, whatsapp")
             .eq("id", profile)
             .single()
             .throwOnError()
@@ -108,6 +113,7 @@ export async function manage(
     if (!audit.data) return { status: "blocked" };
     started = true;
     let revealed: string | undefined;
+    let recipient: ReturnType<typeof gateRecipient>;
     try {
       if (action === "create") {
         code = await api.create(
@@ -134,6 +140,8 @@ export async function manage(
                   : after.keyboardPwdType !== 2))
         )
           throw Error("verify");
+        if (action === "create" && after && person && profile)
+          recipient = gateRecipient(after, person.whatsapp, Date.now());
       }
       if ((action === "link" || action === "create") && profile)
         await db
@@ -155,7 +163,12 @@ export async function manage(
         .update({ outcome: "verified", code_id: code })
         .eq("id", audit.data.id)
         .throwOnError();
-      return { status: "verified", pin: revealed };
+      return {
+        status: "verified",
+        pin: revealed,
+        creationId: action === "create" ? audit.data.id : undefined,
+        recipient,
+      };
     } catch {
       await db
         .from("gate_activity")
@@ -165,5 +178,54 @@ export async function manage(
     }
   } catch {
     return { status: started ? "uncertain" : "blocked" };
+  }
+}
+
+// Creation and delivery stay in the same server invocation. There is no
+// send-only endpoint accepting an arbitrary PIN or an arbitrary destination.
+export async function createAndNotify(input: unknown) {
+  await requireRole(["admin"]);
+  const parsed = request.extend({
+    action: z.literal("create"),
+    side: z.enum(["Adentro", "Afuera", "both"]),
+    profile: z.string().uuid(),
+    phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+    pin: digits,
+  }).safeParse(input);
+  if (!parsed.success) return { status: "invalid" } as const;
+  const { side, profile, phone, pin } = parsed.data;
+  const db = createAdminClient();
+  const verified = [];
+  const ids: string[] = [];
+  for (const gateModule of MODULES.filter(m => side === "both" || m.name === side)) {
+    const result = await manage({ ...(input as Record<string, unknown>), side: gateModule.name });
+    if (result.status !== "verified" || !result.creationId)
+      return {status: ids.length ? "uncertain" : result.status} as const;
+    verified.push({side: gateModule.name, recipient: result.recipient});
+    ids.push(result.creationId);
+  }
+  const recipient = confirmedRecipient(side, verified);
+  if (!recipient || recipient.phone !== phone) return {status: "notShared"} as const;
+  const manual = {status: "manualShare", recipient} as const;
+  const sender = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!sender || !process.env.KAPSO_API_KEY) return manual;
+  try {
+    const {data: person} = await db.from("profiles").select("whatsapp,language")
+      .eq("id", profile).single();
+    if (!person || person.whatsapp !== recipient.phone) return {status: "notShared"} as const;
+    const {data: history, error} = await db.from("gate_activity").select("id")
+      .eq("profile_id", profile).eq("operation","create").eq("outcome","verified").limit(3);
+    if (error || !history || !firstCreation(ids, history)) return manual;
+    const t = await getTranslations({
+      locale: person.language === "en" ? "en" : "es", namespace: "adminPage.cards.ttlock",
+    });
+    const gateModule = t(side === "both" ? "both" : side === "Adentro" ? "inside" : "outside");
+    if (recipient.until && recipient.until <= Date.now()) return {status: "notShared"} as const;
+    const result = await sendKapsoText(sender, recipient.phone, t("shareText", {side: gateModule, pin}));
+    return {status: result.messageId ? "shareAccepted" : "shareUncertain"} as const;
+  } catch (error) {
+    // Never log provider payloads or resend after an ambiguous transport error.
+    if (error instanceof Error && error.message.startsWith("WhatsApp template required:")) return manual;
+    return {status: "shareUncertain"} as const;
   }
 }

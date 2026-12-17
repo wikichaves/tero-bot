@@ -49,7 +49,7 @@ export default async function GatePage({
   const db = createAdminClient();
   const [results, people, links, params] = await Promise.all([
     readModules().catch(() => null),
-    db.from("profiles").select("id,full_name,email").order("full_name"),
+    db.from("profiles").select("id,full_name,email,whatsapp").order("full_name"),
     db.from("gate_links").select("lock_id,code_id,profile_id"),
     searchParams,
   ]);
@@ -124,6 +124,7 @@ export default async function GatePage({
           people={people.data.map((p) => ({
             id: p.id,
             name: p.full_name || p.email,
+            phone: p.whatsapp,
           }))}
           initial={params.profile}
           groups={MODULES.map(({ name, lockId }, i) => ({
