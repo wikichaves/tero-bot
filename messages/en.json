@@ -1,4 +1,12 @@
 {
+  "roleLabels": {
+    "admin": "Admin",
+    "gestor": "Manager",
+    "mantenimiento": "Staff",
+    "agency": "Agency",
+    "proveedor": "Contractor",
+    "guest": "Guest"
+  },
   "camerasPage": {
     "title": "Cameras",
     "description": "Operational access by property. Ready for video or snapshots when supported by a camera.",

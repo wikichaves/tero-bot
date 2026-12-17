@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import type { Property, Task, UserRole } from "@/lib/types";
-import { ROLE_LABEL } from "@/lib/roles";
 import { createTask, updateTask } from "./actions";
 
 const KIND_OPTIONS: { value: Task["kind"]; label: string }[] = [
@@ -127,6 +126,7 @@ function TaskForm({
   // WIK-164: traducciones de los textos visibles del form. Los selects
   // y placeholders los dejamos en español por ahora (lower visibility)
   // y los podemos i18n-iar en un follow-up si el user lo pide.
+const roleLabel = useTranslations("roleLabels");
   const tForm = useTranslations("tasks.form");
   // WIK-249: si hay una sola propiedad, queda pre-seleccionada y el select
   // se deshabilita (no hay nada que elegir).
@@ -277,7 +277,7 @@ function TaskForm({
               {!lockAssigneeToSelf && <option value="">Sin asignar</option>}
               {assignees.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.full_name ?? a.email} ({ROLE_LABEL[a.role]})
+                  {a.full_name ?? a.email} ({roleLabel(a.role)})
                 </option>
               ))}
             </select>

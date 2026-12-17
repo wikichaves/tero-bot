@@ -1,4 +1,12 @@
 {
+  "roleLabels": {
+    "admin": "Administrador",
+    "gestor": "Gestor",
+    "mantenimiento": "Personal",
+    "agency": "Inmobiliaria",
+    "proveedor": "Proveedor",
+    "guest": "Huésped"
+  },
   "camerasPage": {
     "title": "Cámaras",
     "description": "Accesos operativos por propiedad. Preparado para video o snapshots cuando una cámara los permita.",

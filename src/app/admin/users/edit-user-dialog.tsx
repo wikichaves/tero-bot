@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import type { Profile, Property, UserRole } from "@/lib/types";
-import { ALL_ROLES, ROLE_LABEL } from "@/lib/roles";
+import { ALL_ROLES } from "@/lib/roles";
 import { updateProfile } from "./actions";
 import { LOCALES, LOCALE_LABELS, isLocale } from "@/i18n/locales";
 
@@ -36,6 +36,7 @@ export function EditUserDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const roleLabel = useTranslations("roleLabels");
   const t = useTranslations("usersPage");
   const locale = useLocale();
   const tLang = useTranslations("lang");
@@ -146,7 +147,7 @@ export function EditUserDialog({
               >
                 {ALL_ROLES.filter(r => (r === "proveedor") === (profile.role === "proveedor")).map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
+                    {roleLabel(r)}
                   </option>
                 ))}
               </select>
