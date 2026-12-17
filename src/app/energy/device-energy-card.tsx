@@ -195,7 +195,10 @@ export function DeviceEnergyCard({
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
               {device.name}
-              <Badge variant={device.online ? "default" : "secondary"}>
+              <Badge
+                variant={device.online ? "default" : "secondary"}
+                className={device.online ? "bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300" : undefined}
+              >
                 {device.online ? "online" : "offline"}
               </Badge>
             </CardTitle>
