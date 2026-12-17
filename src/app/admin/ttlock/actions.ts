@@ -1,5 +1,6 @@
 "use server";
 
+import { gateRecipient } from "@/lib/ttlock/share";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,6 +29,7 @@ export async function manage(
 ): Promise<{
   status: "verified" | "uncertain" | "invalid" | "blocked";
   pin?: string;
+  recipient?: ReturnType<typeof gateRecipient>;
 }> {
   const actor = await requireRole(["admin"]);
   const parsed = request.safeParse(input);
@@ -57,7 +59,7 @@ export async function manage(
       ? (
           await db
             .from("profiles")
-            .select("full_name")
+            .select("full_name, whatsapp")
             .eq("id", profile)
             .single()
             .throwOnError()
@@ -155,7 +157,13 @@ export async function manage(
         .update({ outcome: "verified", code_id: code })
         .eq("id", audit.data.id)
         .throwOnError();
-      return { status: "verified", pin: revealed };
+      return {
+        status: "verified",
+        pin: revealed,
+        recipient: revealed && current && linked && person
+          ? gateRecipient(current, person.whatsapp, Date.now())
+          : undefined,
+      };
     } catch {
       await db
         .from("gate_activity")

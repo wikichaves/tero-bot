@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { whatsappChat, type gateRecipient } from "@/lib/ttlock/share";
 import { manage } from "./actions";
 
 type Row = {
@@ -33,7 +34,7 @@ export function Access({
   );
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState("");
-  const [shown, show] = useState<{ key: string; pin: string } | null>(null);
+  const [shown, show] = useState<{ key: string; pin: string; profile?: string; recipient?: ReturnType<typeof gateRecipient>; expires: number } | null>(null);
   const [side, setSide] = useState("both");
   const [permanent, setPermanent] = useState(false);
   const [pin, setPin] = useState("");
@@ -90,7 +91,7 @@ export function Access({
             ...extra,
           });
           if (result.pin) {
-            show({ key: group.side + row?.code, pin: result.pin });
+            show({ key: group.side + row?.code, pin: result.pin, profile: who, recipient: result.recipient, expires: Date.now() + 15000 });
             return;
           }
           messages.push(label(group.side) + " · " + t(result.status));
@@ -272,6 +273,31 @@ export function Access({
                             >
                               {t("copy")}
                             </Button>
+                            {shown.recipient && row.profile && row.profile === shown.profile && (
+                              <Button variant="outline" disabled={pending} onClick={async () => {
+                                const recipient = shown.recipient;
+                                if (!recipient || !window.confirm(t("shareConfirm", {
+                                  name: person(row.profile), phone: recipient.phone, side: label(group.side),
+                                }))) return;
+                                if (Date.now() >= Math.min(shown.expires, recipient.until ?? Infinity)) {
+                                  show(null);
+                                  setNotice(t("blocked"));
+                                  return;
+                                }
+                                try {
+                                  await navigator.clipboard.writeText(t("shareText", {
+                                    side: label(group.side), pin: shown.pin,
+                                  }));
+                                  show(null);
+                                  setNotice(t("shareCopied"));
+                                  window.location.assign(whatsappChat(recipient.phone));
+                                } catch {
+                                  setNotice(t("copyError"));
+                                }
+                              }}>
+                                {t("shareButton")}
+                              </Button>
+                            )}
                           </>
                         ) : (
                           <Button
