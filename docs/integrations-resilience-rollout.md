@@ -28,13 +28,9 @@ Status: code validated locally; not deployed. No live WhatsApp or email was sent
 
 Rollback: revert application commit if needed; leave the additive schema columns in place. Do not delete inbound audit records or blindly resend accepted messages. Investigate any unfinished audit rows before marking complete.
 
-## Google access (verified 2026-09-27)
+## Google access
 
-- Personal Calendar: target `wikichaves@gmail.com`, authenticate as `hola@casabosquemontoya.com`, client `default`. Calendar listing verified writer permission.
-- Casa Bosque Gmail: labels listing succeeded.
-- Personal Gmail: `invalid_grant`; requires the owner to reauthorize through Google. Casa Bosque Calendar delegation does not grant access to personal Gmail.
-- After login, check the personal OAuth consent application's publishing status and scopes; Testing-mode external apps with Gmail scopes may expire refresh tokens after seven days. Publishing status was not verified. Request only needed scopes and verify refresh plus a read after authorization. Tokens may still be revoked; do not promise permanent connectivity.
-- Do not collect secrets in chat. Do not replace the working Calendar account route while repairing personal Gmail.
+Check Calendar delegation and Gmail authorization separately. Verify the intended calendar and OAuth scopes with a read-only request. Keep account identifiers and token status in private deployment notes, not in the repository.
 
 ## Validation
 

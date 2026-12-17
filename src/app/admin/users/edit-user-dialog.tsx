@@ -212,7 +212,7 @@ export function EditUserDialog({
                 name="telegram_chat_id"
                 inputMode="numeric"
                 defaultValue={profile.telegram_chat_id?.toString() ?? ""}
-                placeholder="8968616039"
+                placeholder="123456789"
               />
               <p className="text-xs text-muted-foreground">
                 {t("fields.telegramChatIdHint")}

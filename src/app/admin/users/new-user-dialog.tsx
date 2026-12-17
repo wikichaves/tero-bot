@@ -193,7 +193,7 @@ export function NewUserDialog({
                 id="telegram_chat_id" disabled={role === "proveedor"}
                 name="telegram_chat_id"
                 inputMode="numeric"
-                placeholder="8968616039"
+                placeholder="123456789"
               />
               <p className="text-xs text-muted-foreground">
                 {t("fields.telegramChatIdHint")}

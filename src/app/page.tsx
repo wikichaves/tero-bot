@@ -344,7 +344,7 @@ export default async function LandingPage() {
               {/* WIK-153: removí el segundo "Leer case study" — ya está
                   como CTA primario en el hero. Acá queda solo "Ver
                   código en GitHub" que es coherente con el header de
-                  esta sección (source-available). */}
+                  esta sección (open source). */}
             </div>
           </div>
         </section>

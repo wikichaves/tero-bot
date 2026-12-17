@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_URL } from "@/lib/brand";
 import webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhone } from "@/lib/whatsapp";
@@ -27,12 +28,18 @@ function ensureConfigured(): boolean {
   if (configured !== null) return configured;
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:wikichaves@gmail.com";
+  const subject = process.env.VAPID_SUBJECT || APP_URL;
   if (!publicKey || !privateKey) {
     configured = false;
     return false;
   }
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  try {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+  } catch {
+    console.error("[push] Invalid VAPID configuration; skipping push delivery.");
+    configured = false;
+    return false;
+  }
   configured = true;
   return true;
 }
@@ -85,11 +92,7 @@ async function deliver(
           // Suscripción expirada / cancelada → la podamos.
           deadIds.push(sub.id);
         } else {
-          console.warn(
-            `[push] send failed endpoint=${sub.endpoint.slice(0, 40)}… ${
-              (err as Error).message
-            }`,
-          );
+          console.warn("[push] send failed", statusCode ?? "unknown");
         }
       }
     }),
