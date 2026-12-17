@@ -1,3 +1,4 @@
+import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -37,6 +38,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { Reservation, Task } from "@/lib/types";
+import { AgendaTime } from "./agenda-time";
+import { AgendaNote } from "./agenda-note";
 import { ReservationRowActions } from "./reservation-row-actions";
 import { SensorAlarmsCard } from "./sensor-alarms-card";
 import { EnergySummaryCard } from "./energy-summary-card";
@@ -46,19 +49,18 @@ type ReservationWithProperty = Reservation & {
   property: { id: string; name: string } | null;
 };
 
-type DashboardProperty = { id: string; name: string };
+type DashboardProperty = { id: string; name: string; thumbnailVersion?: string };
 
-type NextStay = {
-  reservation: ReservationWithProperty;
-  dateField: "check_in" | "check_out";
-};
+const PAGE_SIZE = 4;
 
 type DashTask = Task & {
   property: { name: string } | null;
   assignee: { full_name: string | null; email: string } | null;
 };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: {
+  searchParams: Promise<{ movements?: string | string[] }>;
+}) {
   // Scope por property (WIK-94): admin ve todo, gestor/mantenimiento
   // solo sus properties asignadas. Si gestor sin properties, queries
   // devuelven array vacío — correcto.
@@ -95,8 +97,6 @@ export default async function DashboardPage() {
   const today = new Date();
   const todayIso = today.toISOString().slice(0, 10);
 
-  // El Home muestra la próxima operación de cada propiedad: la salida si
-  // ya está ocupada; si no, la próxima llegada. No usa una ventana fija.
   let reservationsQuery = supabase
     .from("reservations")
     .select("*, property:properties(id, name)")
@@ -127,37 +127,24 @@ export default async function DashboardPage() {
   // WIK-117/119: cards "Insumos" y "Mantenimiento pendiente" eliminadas
   // del dashboard. Las tareas siguen accesibles desde /tasks.
 
-  const [reservationsRes, propertiesRes, tasksRes] = await Promise.all([
+  const [reservationsRes, propertiesRes, tasksRes, versions] = await Promise.all([
     reservationsQuery,
     propertiesQuery,
     tasksQuery,
+    getThumbnailVersions(),
   ]);
 
   const { data, error } = reservationsRes;
   const tasks = (tasksRes.data ?? []) as DashTask[];
 
   const reservations = (data ?? []) as ReservationWithProperty[];
-  const properties = (propertiesRes.data ?? []) as DashboardProperty[];
-  const nextStaysByProperty = new Map<string, NextStay>();
-  for (const property of properties) {
-    const propertyReservations = reservations.filter(
-      (reservation) => reservation.property_id === property.id,
-    );
-    const activeStay = propertyReservations.find(
-      (reservation) =>
-        reservation.check_in < todayIso && reservation.check_out >= todayIso,
-    );
-    const upcomingStay = propertyReservations.find(
-      (reservation) => reservation.check_in >= todayIso,
-    );
-    const reservation = activeStay ?? upcomingStay;
-    if (reservation) {
-      nextStaysByProperty.set(property.id, {
-        reservation,
-        dateField: activeStay ? "check_out" : "check_in",
-      });
-    }
-  }
+  const properties = ((propertiesRes.data ?? []) as DashboardProperty[]).map((property) => ({
+    ...property,
+    thumbnailVersion: versions.get(property.id),
+  }));
+  const { movements } = await searchParams;
+  const count = typeof movements === "string" ? Number(movements) : 0;
+  const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
 
   return (
     <div className="flex flex-col gap-6">
@@ -178,7 +165,7 @@ export default async function DashboardPage() {
 
       <NextStaysCard
         properties={properties}
-        nextStaysByProperty={nextStaysByProperty}
+        reservations={reservations} today={todayIso} limit={limit}
       />
 
       {/* WIK-117: cards de Ambientes + Energía con resumen y link.
@@ -369,22 +356,32 @@ async function TodayTasksCard({
 
 async function NextStaysCard({
   properties,
-  nextStaysByProperty,
+  reservations,
+  today,
+  limit,
 }: {
   properties: DashboardProperty[];
-  nextStaysByProperty: Map<string, NextStay>;
+  reservations: ReservationWithProperty[];
+  today: string;
+  limit: number;
 }) {
   const t = await getTranslations("dashboard");
-  const agenda = properties.flatMap((property) => {
-    const stay = nextStaysByProperty.get(property.id);
-    if (!stay) return [];
-    const { reservation, dateField } = stay;
-    const time = dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time;
-    return [{ property, stay, date: reservation[dateField], time }];
+  const byId = new Map(properties.map((p) => [p.id, p]));
+  const agenda = reservations.flatMap((reservation) => {
+    const property = byId.get(reservation.property_id);
+    if (!property) return [];
+    return (["check_in", "check_out"] as const)
+      .filter((field) => reservation[field] >= today)
+      .map((dateField) => ({
+        property, reservation, dateField, date: reservation[dateField],
+        time: dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time,
+      }));
   }).sort((a, b) =>
     a.date.localeCompare(b.date) ||
-    (a.time || "99:99").localeCompare(b.time || "99:99") ||
-    Number(a.stay.dateField === "check_in") - Number(b.stay.dateField === "check_in")
+    (a.time || (a.dateField === "check_in" ? "16:00" : "99:99")).localeCompare(
+      b.time || (b.dateField === "check_in" ? "16:00" : "99:99")
+    ) ||
+    Number(a.dateField === "check_in") - Number(b.dateField === "check_in")
   );
   return (
     <Card>
@@ -399,11 +396,18 @@ async function NextStaysCard({
           </p>
         ) : (
           <ul className="divide-y">
-            {agenda.map(({ property, stay, time }) => (
-              <ReservationRow key={property.id} property={property} row={stay.reservation}
-                dateField={stay.dateField} time={time} />
+            {agenda.slice(0, limit).map(({ property, reservation, dateField, time }) => (
+              <ReservationRow key={reservation.id + dateField} property={property}
+                row={reservation} dateField={dateField} time={time} />
             ))}
           </ul>
+        )}
+        {agenda.length > limit && (
+          <Link href={`/dashboard?movements=${limit + PAGE_SIZE}`} scroll={false}
+            replace prefetch={false}
+            className="block border-t pt-4 text-center text-sm font-medium hover:underline">
+            {t("showMoreMovements")}
+          </Link>
         )}
       </CardContent>
     </Card>
@@ -431,7 +435,7 @@ async function ReservationRow({
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[8rem_7rem_1fr_1.4fr_auto]">
       <div className="text-sm font-medium tabular-nums">
         {dateStr}
-        {time && <span className="ml-2 text-muted-foreground lg:ml-0 lg:block">{time.slice(0, 5)}</span>}
+        <AgendaTime key={time} id={row.id} arrival={arrival} time={time} />
       </div>
       <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
         ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
@@ -440,7 +444,12 @@ async function ReservationRow({
         {arrival ? t("checkInLabel") : t("checkOutLabel")}
       </span>
       <div className="col-span-2 flex min-w-0 items-center gap-2 text-sm font-medium lg:col-span-1">
-        <PropertyThumb propertyId={property.id} size="xs" alt="" />
+        <PropertyThumb
+          propertyId={property.id}
+          cacheBuster={property.thumbnailVersion}
+          size="xs"
+          alt=""
+        />
         <span className="truncate">{property.name}</span>
       </div>
       <div className="flex min-w-0 items-center gap-3">
@@ -477,6 +486,7 @@ async function ReservationRow({
         </Link>
       </div>
       <ReservationRowActions reservation={row} />
+      <AgendaNote id={row.id} notes={row.notes} />
     </li>
   );
 }
