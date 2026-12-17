@@ -29,7 +29,7 @@ const columns: { key: SortKey; className?: string }[] = [
 ];
 export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, botWhatsappNumber, receivesPowerOutageAlerts }: {
  profiles: Profile[]; allProperties: Pick<Property, "id" | "name">[];
- scopedByProfile: Record<string, string[]>; selfId: string; botWhatsappNumber: string | null; receivesPowerOutageAlerts: Record<string, boolean>;
+ scopedByProfile: Record<string, string[]>; selfId: string; botWhatsappNumber: string | null; receivesPowerOutageAlerts: Record<string, boolean | "partial">;
 }) {
  const roleLabel = useTranslations("roleLabels");
  const t = useTranslations("usersPage");

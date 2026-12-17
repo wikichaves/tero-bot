@@ -37,7 +37,7 @@ export function UserActions({
   /** Número del bot (E.164 sin "+") para el link de activación wa.me.
    *  null si WHATSAPP_DISPLAY_NUMBER no está configurado. */
   botWhatsappNumber: string | null;
-  receivesPowerOutageAlerts: boolean;
+  receivesPowerOutageAlerts: boolean | "partial";
 }) {
   const t = useTranslations("usersPage");
   const router = useRouter();

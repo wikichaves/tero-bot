@@ -36,7 +36,7 @@ export function EditUserDialog({
   scopedPropertyIds: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  receivesPowerOutageAlerts: boolean;
+  receivesPowerOutageAlerts: boolean | "partial";
 }) {
   const roleLabel = useTranslations("roleLabels");
   const t = useTranslations("usersPage");
@@ -91,8 +91,8 @@ export function EditUserDialog({
         return;
       }
       if (
-        (profile.role === "admin" || profile.role === "gestor") &&
-        (role === "admin" || role === "gestor") &&
+        ["admin", "gestor", "proveedor"].includes(role) &&
+        typeof powerOutageAlerts === "boolean" &&
         powerOutageAlerts !== receivesPowerOutageAlerts
       ) {
         const alertResult = await setPowerOutageWhatsAppAlerts(profile.id, powerOutageAlerts);
@@ -107,7 +107,7 @@ export function EditUserDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!next) setPowerOutageAlerts(receivesPowerOutageAlerts); onOpenChange(next); }}>
       <DialogContent mobileSheet className="overflow-hidden p-0 sm:max-w-2xl sm:pb-0">
         <form onSubmit={onSubmit} className="flex min-h-0 max-h-[90dvh] flex-col">
           <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
@@ -200,9 +200,9 @@ export function EditUserDialog({
                 </p>
               </div>
             )}
-            {(profile.role === "admin" || profile.role === "gestor") && (
+            {["admin", "gestor", "proveedor"].includes(role) && (
               <label className="flex items-start gap-2 text-sm sm:col-span-2">
-                <input type="checkbox" checked={powerOutageAlerts} onChange={(event) => setPowerOutageAlerts(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+                <input type="checkbox" ref={el => { if (el) el.indeterminate = powerOutageAlerts === "partial"; }} checked={powerOutageAlerts === true} onChange={(event) => setPowerOutageAlerts(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
                 <span><span className="font-medium">{t("fields.powerOutageAlerts")}</span><span className="block text-xs text-muted-foreground">{t("fields.powerOutageAlertsHint")}</span></span>
               </label>
             )}

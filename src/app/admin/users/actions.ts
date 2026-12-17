@@ -366,12 +366,12 @@ export async function setProfileProperties(input: {
 export async function setPowerOutageWhatsAppAlerts(profileId: string, enabled: boolean) {
   await requireRole(["admin"]);
   const id = z.string().uuid().safeParse(profileId);
-  if (!id.success) return { error: "Usuario inválido." };
+  if (!id.success || typeof enabled !== "boolean") return { error: "Usuario inválido." };
   const admin = createAdminClient();
   const { data: target, error: targetError } = await admin
     .from("profiles").select("id, role").eq("id", profileId).single();
-  if (targetError || !target || !["admin", "gestor"].includes(target.role)) {
-    return { error: "Solo admin y gestor pueden recibir estas alertas." };
+  if (targetError || !target || !["admin", "gestor", "proveedor"].includes(target.role)) {
+    return { error: "Rol no habilitado para estas alertas." };
   }
   const { data: grants, error: grantsError } = await admin
     .from("profile_properties").select("property_id").eq("profile_id", profileId);
@@ -392,25 +392,34 @@ export async function setPowerOutageWhatsAppAlerts(profileId: string, enabled: b
   if (currentError) return { error: currentError.message };
   const byRule = new Map<string, string[]>();
   for (const row of current ?? []) byRule.set(row.rule_id, [...(byRule.get(row.rule_id) ?? []), row.profile_id]);
-  if (enabled) {
-    // Preserve legacy fallback recipients before adding an explicit recipient.
+  const additions: {rule_id:string; profile_id:string}[] = [];
+  const removals: string[] = [];
+  const legacy = ruleIds.filter(ruleId => !byRule.has(ruleId));
+  if (legacy.length) {
     const fallback = await admin.from("profiles").select("id").in("role", ["admin", "gestor"]).not("whatsapp", "is", null);
     if (fallback.error) return { error: fallback.error.message };
-    for (const rule of rules) {
-      const ids = new Set(byRule.get(rule.id) ?? (fallback.data ?? []).map((p) => p.id));
-      ids.add(profileId);
-      const { error } = await admin.from("alarm_rule_recipients").upsert(
-        [...ids].map((recipientId) => ({ rule_id: rule.id, profile_id: recipientId })),
-        { onConflict: "rule_id,profile_id", ignoreDuplicates: true },
-      );
-      if (error) return { error: error.message };
+    for (const ruleId of legacy) {
+      const ids = new Set((fallback.data ?? []).map(p => p.id as string));
+      if (ids.has(profileId) === enabled) continue;
+      if (enabled) ids.add(profileId); else ids.delete(profileId);
+      if (!ids.size) return {error: "Agregá otro destinatario antes de quitar al último."};
+      for (const recipient of ids) additions.push({rule_id:ruleId, profile_id:recipient});
     }
-  } else {
-    for (const rule of rules) {
-      const { error } = await admin.from("alarm_rule_recipients").delete()
-        .eq("rule_id", rule.id).eq("profile_id", profileId);
-      if (error) return { error: error.message };
+  }
+  for (const [ruleId, ids] of byRule) {
+    if (enabled && !ids.includes(profileId)) additions.push({rule_id:ruleId, profile_id:profileId});
+    if (!enabled && ids.includes(profileId)) {
+      if (ids.length === 1) return {error: "Agregá otro destinatario antes de quitar al último."};
+      removals.push(ruleId);
     }
+  }
+  if (additions.length) {
+    const {error} = await admin.from("alarm_rule_recipients").upsert(additions, {onConflict:"rule_id,profile_id", ignoreDuplicates:true});
+    if (error) return {error:error.message};
+  }
+  if (removals.length) {
+    const {error} = await admin.from("alarm_rule_recipients").delete().eq("profile_id",profileId).in("rule_id",removals);
+    if (error) return {error:error.message};
   }
   revalidatePath("/admin/users");
   return { ok: true };

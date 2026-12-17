@@ -50,19 +50,22 @@ export default async function UsersPage() {
     if (profile?.role==="agency") scopedByProfile.get(row.profile_id)!.push(row.property_id);
   }
 
+  if (outageRulesRes.error || outageRecipientsRes.error || scopesRes.error) throw new Error("Unable to load outage assignments");
   const outageRuleIds = (outageRulesRes.data ?? []).map((r) => r.id as string);
   const outageRecipientsByRule: Record<string, string[]> = {};
   for (const row of outageRecipientsRes.data ?? []) {
     if (!outageRuleIds.includes(row.rule_id as string)) continue;
     (outageRecipientsByRule[row.rule_id as string] ??= []).push(row.profile_id as string);
   }
-  const receivesPowerOutageAlerts: Record<string, boolean> = {};
+  const receivesPowerOutageAlerts: Record<string, boolean | "partial"> = {};
   for (const profile of profiles) {
     const eligible = profile.role === "admin" ? outageRuleIds : outageRuleIds.filter((id) => {
       const propertyId = (outageRulesRes.data ?? []).find((r) => r.id === id)?.property_id;
       return propertyId && (scopedByProfile.get(profile.id) ?? []).includes(propertyId as string);
     });
-    receivesPowerOutageAlerts[profile.id] = eligible.length > 0 && eligible.every((id) => (outageRecipientsByRule[id] ?? []).includes(profile.id));
+    const count = eligible.filter(id => outageRecipientsByRule[id]?.includes(profile.id) ??
+      (["admin", "gestor"].includes(profile.role) && !!profile.whatsapp)).length;
+    receivesPowerOutageAlerts[profile.id] = count === 0 ? false : count === eligible.length ? true : "partial";
   }
 
   return (
