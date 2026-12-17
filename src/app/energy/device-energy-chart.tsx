@@ -19,11 +19,11 @@ import {
 /**
  * Histórico del device (WIK-342 v2) — correlación consumo vs cortes.
  *
- *   - Línea principal (sólida, AZUL): corriente (A) o consumo por hora
- *     (kWh/h), según el toggle del card. Eje izquierdo.
+ *   - Línea principal (sólida, AZUL): consumo por hora
+ *     (kWh/h). Eje izquierdo.
  *   - Línea secundaria (sólida, NARANJA): voltaje (V). Eje derecho.
  *     Es donde se ven los cortes súbitos (caída de tensión) y sirve
- *     para buscar correlación con picos de amperaje.
+ *     para buscar correlación con picos de consumo.
  *   - Líneas verticales ROJAS: cada corte de luz registrado (fired_at)
  *     dentro de la ventana. Así se ve de un vistazo si justo antes del
  *     corte hubo un pico de consumo o una caída de tensión.
@@ -32,7 +32,6 @@ import {
  * huecos de data se vean como franja vacía y no como "salto".
  */
 
-export type ChartMetric = "amperes" | "kwh";
 
 type Point = {
   ts: number;
@@ -52,20 +51,18 @@ export type OutageMark = {
 
 export function DeviceEnergyChart({
   data,
-  metric,
   windowStartMs,
   windowEndMs,
   outages = [],
 }: {
   data: Point[];
-  metric: ChartMetric;
   windowStartMs: number;
   windowEndMs: number;
   /** Cortes de luz de la property dueña de este device (para marcarlos). */
   outages?: OutageMark[];
 }) {
   // Computar datos derivados para el chart:
-  //   - `metricValue`: corriente (A) o consumo por hora (kWh delta).
+  //   - `metricValue`: consumo por hora (kWh delta).
   //   - `voltage`: tensión (V) directa del snapshot.
   //
   // El kWh por hora se calcula como delta entre snapshots consecutivos
@@ -84,23 +81,19 @@ export function DeviceEnergyChart({
       const p = sorted[i];
       let metricValue: number | null = null;
 
-      if (metric === "amperes") {
-        metricValue = p.current_a;
-      } else {
-        // kWh por hora = delta con snapshot anterior, normalizado por
-        // las horas transcurridas. Si no hay anterior o el delta es
-        // negativo (reset del medidor), dejar null.
-        const prev = sorted[i - 1];
-        if (
-          prev &&
-          p.total_energy_kwh != null &&
-          prev.total_energy_kwh != null
-        ) {
-          const deltaKwh = p.total_energy_kwh - prev.total_energy_kwh;
-          const deltaHours = (p.ts - prev.ts) / (60 * 60 * 1000);
-          if (deltaKwh >= 0 && deltaHours > 0) {
-            metricValue = deltaKwh / deltaHours; // kWh/h
-          }
+      // kWh por hora = delta con snapshot anterior, normalizado por
+      // las horas transcurridas. Si no hay anterior o el delta es
+      // negativo (reset del medidor), dejar null.
+      const prev = sorted[i - 1];
+      if (
+        prev &&
+        p.total_energy_kwh != null &&
+        prev.total_energy_kwh != null
+      ) {
+        const deltaKwh = p.total_energy_kwh - prev.total_energy_kwh;
+        const deltaHours = (p.ts - prev.ts) / (60 * 60 * 1000);
+        if (deltaKwh >= 0 && deltaHours > 0) {
+          metricValue = deltaKwh / deltaHours; // kWh/h
         }
       }
 
@@ -127,10 +120,9 @@ export function DeviceEnergyChart({
       }
     }
     return rows;
-  }, [data, metric, windowEndMs]);
+  }, [data, windowEndMs]);
 
-  const metricUnit = metric === "amperes" ? "A" : "kWh/h";
-  const metricLabel = metric === "amperes" ? "Corriente" : "Consumo";
+  const metricLabel = "Consumo";
 
   // Sólo marcamos cortes dentro de la ventana visible.
   const visibleOutages = useMemo(
@@ -167,9 +159,6 @@ export function DeviceEnergyChart({
             tick={{ fontSize: 11 }}
             tickFormatter={(v) => {
               const n = Number(v);
-              if (metricUnit === "A") {
-                return `${n.toLocaleString("es-UY", { maximumFractionDigits: 1 })}A`;
-              }
               return `${n.toLocaleString("es-UY", { maximumFractionDigits: 2 })}`;
             }}
             domain={[
@@ -179,7 +168,7 @@ export function DeviceEnergyChart({
                 Number(((dataMax ?? 0) * 1.1).toFixed(2)),
             ]}
             allowDecimals
-            width={metric === "amperes" ? 48 : 56}
+            width={56}
           />
           {/* Eje derecho: voltaje (V) — NARANJA */}
           <YAxis
@@ -209,9 +198,6 @@ export function DeviceEnergyChart({
               const v = value as number;
               if (name === "Voltaje") {
                 return [`${v.toFixed(0)} V`, name];
-              }
-              if (metricUnit === "A") {
-                return [`${v.toFixed(2)} A`, metricLabel];
               }
               return [`${v.toFixed(3)} kWh/h`, metricLabel];
             }}
