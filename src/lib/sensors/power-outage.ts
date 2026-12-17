@@ -1,6 +1,10 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { decodeFault, getDeviceFaultLogs } from "@/lib/tuya/fault-logs";
+import {
+  decodeFault,
+  faultLabels,
+  getDeviceFaultLogs,
+} from "@/lib/tuya/fault-logs";
 import { notifyAlarmEvent } from "./notify";
 import type { AlarmRule, AlarmDeviceContext } from "./alarms";
 
@@ -73,7 +77,11 @@ async function setCursor(
   );
 }
 
-export async function evaluatePowerOutages(): Promise<{
+export async function evaluatePowerOutages(
+  labelsFor = faultLabels,
+  readLogs = getDeviceFaultLogs,
+  now = Date.now(),
+): Promise<{
   checked: number;
   fired: number;
   resolved: number;
@@ -95,8 +103,6 @@ export async function evaluatePowerOutages(): Promise<{
   }
   const rules = (rulesData ?? []) as AlarmRule[];
   if (rules.length === 0) return { checked, fired, resolved };
-
-  const now = Date.now();
 
   for (const rule of rules) {
     // Scope esperado: propiedad. Sin property_id no sabemos qué breakers mirar.
@@ -129,9 +135,10 @@ export async function evaluatePowerOutages(): Promise<{
       const cursor = await getCursor(admin, b.tuya_device_id);
       const startMs = cursor != null ? cursor + 1 : now - FIRST_RUN_LOOKBACK_MS;
 
-      let logs;
+      let logs, bitmap;
       try {
-        logs = await getDeviceFaultLogs(b.tuya_device_id, startMs, now);
+        logs = await readLogs(b.tuya_device_id, startMs, now);
+        bitmap = logs.length ? await labelsFor(b.tuya_device_id) : [];
       } catch (e) {
         console.warn(
           `[power-outage] getDeviceFaultLogs falló para ${b.tuya_device_id}: ${(e as Error).message}`,
@@ -152,7 +159,7 @@ export async function evaluatePowerOutages(): Promise<{
 
       // 5. Recorrer las transiciones del fault en orden cronológico.
       for (const entry of logs) {
-        const { isPowerLoss } = decodeFault(Number(entry.value));
+        const { isPowerLoss } = decodeFault(Number(entry.value), bitmap);
         const at = new Date(entry.event_time).toISOString();
 
         if (isPowerLoss && !openEvent) {
@@ -176,7 +183,10 @@ export async function evaluatePowerOutages(): Promise<{
             value: null,
             event_id: inserted.id,
           });
-          if (ok) fired++;
+          if (ok) {
+            fired++;
+            openEvent.notified_via_whatsapp = true;
+          }
         } else if (!isPowerLoss && openEvent) {
           // Vuelve la luz. Resolver con el timestamp real del log.
           await admin
