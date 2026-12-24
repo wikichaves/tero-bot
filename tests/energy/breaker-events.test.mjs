@@ -22,3 +22,9 @@ test("remind only after an hour and keep the cursor on a failed read", () => {
   assert.ok(planEvents(j, [], "fault:8", 3600100).pending[0].reminder);
   assert.equal(planEvents(j, [], null, 3600100).pending.length, 0);
 });
+test("timed clear across runs and missing onset",()=>{
+ const active=planEvents(baseline,logs.slice(0,1),"fault:8",5000)
+ assert.equal(planEvents(active,logs,"closed",11000).pending.at(-1).durationMs,9000)
+ const live=planEvents(baseline,null,"fault:8",5000)
+ assert.equal(planEvents(live,logs.slice(1),"closed",11000).pending.at(-1).durationMs,undefined)
+})

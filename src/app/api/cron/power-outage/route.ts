@@ -1,3 +1,4 @@
+import { APP_URL } from "@/lib/brand";
 import {
   faultLabels,
   decodeFault,
@@ -56,6 +57,7 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
               overload_alarm: "Overload",
               outage_alarm: "Outage",
               surge_alarm: "Surge",
+              ov_vol:"Overvoltage",undervoltage_alarm:"Undervoltage",temp_dif_fault:"Temperature fault",high_power_alarm:"High power",ov_cr:"Overcurrent",
             }
           : {
               leakagecurr_alarm: "Fuga de corriente",
@@ -63,6 +65,7 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
               overload_alarm: "Sobrecarga",
               outage_alarm: "Corte",
               surge_alarm: "Pico de tensión",
+              ov_vol:"Sobretensión",undervoltage_alarm:"Baja tensión",temp_dif_fault:"Falla de temperatura",high_power_alarm:"Potencia alta",ov_cr:"Sobrecorriente",
             };
         return (
           (en ? "Alarm · " : "Alarma · ") +
@@ -73,6 +76,7 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
         );
       },
       start,
+      APP_URL+"/energy/breakers",
     );
     console.log(
       JSON.stringify({

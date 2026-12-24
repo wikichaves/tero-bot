@@ -1859,3 +1859,20 @@ with check (public.current_role()::text <> 'proveedor');
 drop policy if exists supplier_no_delete on public.profiles;
 create policy supplier_no_delete on public.profiles as restrictive for delete to authenticated
 using (public.current_role()::text <> 'proveedor');
+
+-- ─── WIK-284 · breaker archive ───
+create table if not exists public.breaker_blocks (
+  device_id uuid not null references public.property_devices(id) on delete cascade,
+  start_ms bigint not null,
+  end_ms bigint not null check (end_ms > start_ms and end_ms-start_ms <= 1200000),
+  received_at timestamptz not null default now(),
+  sample_ms bigint,
+  sample_count integer not null check (sample_count >= 0),
+  transitions jsonb not null default '[]',
+  payload text,
+  primary key(device_id,start_ms)
+);
+create index if not exists breaker_blocks_retention on public.breaker_blocks(end_ms) where payload is not null;
+alter table public.breaker_blocks enable row level security;
+revoke all on public.breaker_blocks from public, anon, authenticated;
+grant select,insert,update,delete on public.breaker_blocks to service_role;

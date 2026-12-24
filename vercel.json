@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/breaker-archive",
+      "schedule": "4,14,24,34,44,54 * * * *"
+    },
+    {
       "path": "/api/cron/sync?scope=bosque",
       "schedule": "20 * * * *"
     },
