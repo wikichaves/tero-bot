@@ -565,7 +565,31 @@
       "error": "No se pudo ejecutar {name}: {error}"
     }
   },
+  "breakerPanel": {
+    "title": "Electricidad · Breakers",
+    "empty": "Sin lecturas",
+    "last": "Última lectura",
+    "fault": "Alarma",
+    "open": "Relé abierto",
+    "closed": "Relé cerrado",
+    "clear": "Fin de alarma",
+    "events": "Transiciones",
+    "detail": "Mediciones",
+    "missing": "Sin reporte de fase A por más de 20 s",
+    "scope": "Hora de Uruguay · Actualización cada 10 min. La falta de lecturas no confirma un corte.",
+    "back": "Energía",
+    "received": "Último bloque",
+    "history": "Cronología",
+    "pending": "Esperando captura",
+    "raw": "Eventos originales",
+    "offline": "Sin conexión en la última consulta",
+    "none": "Sin transiciones en este período",
+    "gap": "Intervalos sin muestras",
+    "sample": "Muestras",
+    "duration": "Duración"
+  },
   "energyPage": {
+    "breakers": "Electricidad · Breakers",
     "noMeterReadings": "Sin lecturas en este período.",
     "noAssigned": "No hay casas asignadas.",
     "periodLabel": "Período",

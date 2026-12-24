@@ -3,9 +3,11 @@ export type Notice = {
   at: number;
   state: string;
   reminder?: boolean;
+  durationMs?: number;
 };
 export type Journal = {
   cursor?: number;
+  faultSince?: number;
   current?: string;
   last?: number;
   pending: Notice[];
@@ -18,9 +20,23 @@ export function planEvents(
 ) {
   const next = { ...j, pending: [...j.pending] };
   function transition(state: string, at: number) {
+    if (state.startsWith("fault:") && next.faultSince === undefined)
+      next.faultSince = at;
     if (next.current === state) return;
+    const durationMs =
+      state === "clear" &&
+      next.faultSince !== undefined &&
+      at >= next.faultSince
+        ? at - next.faultSince
+        : undefined;
+    if (!state.startsWith("fault")) delete next.faultSince;
     if (next.current || state !== "closed")
-      next.pending.push({ key: at + "-" + state, at, state });
+      next.pending.push({
+        key: at + "-" + state,
+        at,
+        state,
+        ...(durationMs === undefined ? {} : { durationMs }),
+      });
     next.current = state;
     next.last = at;
   }
@@ -37,7 +53,12 @@ export function planEvents(
     next.cursor = now;
   }
   if (live === "closed" && next.current === "clear") next.current = "closed";
-  if (live) transition(live, now);
+  if (live) {
+    const since = next.faultSince;
+    transition(live, now);
+    // A current status snapshot cannot establish the original alarm timestamp.
+    if (live.startsWith("fault") && since === undefined) delete next.faultSince;
+  }
   if (
     live &&
     live !== "closed" &&

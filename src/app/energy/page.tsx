@@ -557,6 +557,7 @@ async function Header({
         />
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2">
+            <a className="text-sm underline underline-offset-4" href="/energy/breakers">{t("breakers")}</a>
             <SnapshotButton />
             <BackfillButton />
           </div>

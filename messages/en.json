@@ -565,7 +565,31 @@
       "error": "Could not run {name}: {error}"
     }
   },
+  "breakerPanel": {
+    "title": "Electricity · Breakers",
+    "empty": "No readings",
+    "last": "Last reading",
+    "fault": "Alarm",
+    "open": "Relay open",
+    "closed": "Relay closed",
+    "clear": "Alarm cleared",
+    "events": "Transitions",
+    "detail": "Measurements",
+    "missing": "No phase A report for over 20 s",
+    "scope": "Uruguay time · Updates every 10 min. Missing readings do not prove an outage.",
+    "back": "Energy",
+    "received": "Latest block",
+    "history": "Timeline",
+    "pending": "Waiting for capture",
+    "raw": "Raw events",
+    "offline": "Offline at last check",
+    "none": "No transitions in this period",
+    "gap": "Intervals without samples",
+    "sample": "Samples",
+    "duration": "Duration"
+  },
   "energyPage": {
+    "breakers": "Electricity · Breakers",
     "noMeterReadings": "No readings for this period.",
     "noAssigned": "No properties assigned.",
     "periodLabel": "Period",

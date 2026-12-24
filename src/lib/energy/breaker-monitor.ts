@@ -21,6 +21,7 @@ export async function monitorBreakers(
   ) => Promise<{ event_time: number; value: string }[]>,
   describe: (id: string, code: number, en: boolean) => Promise<string>,
   now: number,
+  panelUrl:string,
 ) {
   const db = createAdminClient(),
     token = getOpsBotToken();
@@ -171,14 +172,16 @@ export async function monitorBreakers(
               time +
               " · " +
               (n.reminder ? (en ? "Reminder · " : "Recordatorio · ") : "") +
-              escapeHtml(detail)
+              escapeHtml(detail) +
+              (n.durationMs === undefined ? "" :
+                " · " + (n.durationMs / 1000).toLocaleString(en ? "en-GB" : "es-UY") + " s")
             );
           }),
         );
         const response = await sendTelegramMessage({
           token,
           chatId,
-          text: "<b>" + title + "</b>\n" + lines.join("\n"),
+          text: "<b>" + title + "</b>\n" + lines.join("\n") + '\n<a href="'+escapeHtml(panelUrl+"?device="+device.id+"&at="+batch[0].at)+'">'+(en?"View history":"Ver historial")+'</a>',
           parseMode: "HTML",
         }).catch(() => null);
         history.push({
