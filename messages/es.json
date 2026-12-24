@@ -1050,7 +1050,8 @@
       "created": "Regla creada.",
       "updated": "Regla actualizada."
     },
-    "powerOutageHint": "Te avisamos cuando la llave de luz de la propiedad se desconecta (probable corte de energía). Esperamos los minutos de espera configurados antes de avisar, para no notificar por cortes muy breves."
+    "powerOutageSchedule": "Historial cada 10 min",
+    "powerOutageHint": "Cada 10 minutos consultamos el historial de fallas de Tuya. Si detectamos un posible corte de luz, intentamos avisarte sin esperar otros 15 minutos. Esta regla no detecta fugas de corriente."
   },
   "adminTuyaPage": {
     "subtitle": "Integración con Smart Life / Tuya Open API.",
