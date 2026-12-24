@@ -10,6 +10,8 @@ import {
   sendTelegramMessage,
 } from "@/lib/telegram";
 import { planEvents, type Journal } from "./breaker-events";
+import { unpack } from "./breaker-block";
+import { recoveryStep, type Recovery } from "./breaker-validation";
 import { breakerState } from "./breaker-state";
 
 /** At-least-once delivery; checkpoints after send may duplicate on a process crash. */
@@ -21,21 +23,22 @@ export async function monitorBreakers(
   ) => Promise<{ event_time: number; value: string }[]>,
   describe: (id: string, code: number, en: boolean) => Promise<string>,
   now: number,
-  panelUrl:string,
+  panelUrl: string,
 ) {
   const db = createAdminClient(),
     token = getOpsBotToken();
   if (!token) throw new Error("Ops Telegram token missing");
-  const [{ data: devices, error }, destinations] =
-    await Promise.all([
-      db
-        .from("property_devices")
-        .select("id,tuya_device_id,tuya_device_name,property:properties(name)")
-        .eq("device_kind", "breaker"),
-      loadAlertDestinations(db),
-    ]);
+  const [{ data: devices, error }, destinations] = await Promise.all([
+    db
+      .from("property_devices")
+      .select("id,tuya_device_id,tuya_device_name,property:properties(name)")
+      .eq("device_kind", "breaker"),
+    loadAlertDestinations(db),
+  ]);
   if (error) throw error;
-  const recipients = new Map(Array.from(destinations.ops, ([id, lang]) => [String(id), lang]));
+  const recipients = new Map(
+    Array.from(destinations.ops, ([id, lang]) => [String(id), lang]),
+  );
   const adminChat = destinations.admin;
   if (adminChat && !recipients.has(String(adminChat)))
     recipients.set(String(adminChat), "es");
@@ -68,7 +71,7 @@ export async function monitorBreakers(
       })
       .eq("property_device_id", device.id)
       .lt("lease_until", new Date().toISOString())
-      .select("delivered")
+      .select("delivered,state")
       .maybeSingle();
     if (claimError) throw claimError;
     if (!claimed) continue;
@@ -89,16 +92,20 @@ export async function monitorBreakers(
         string,
         Journal
       >;
-      const start = recipients.size ? Math.min(
-        ...Array.from(
-          recipients.keys(),
-          (key) => journals[key]?.cursor ?? now - 1800000,
-        ),
-      ) : now;
-      const logs = !recipients.size ? [] : await readHistory(live.id, start + 1, now).catch(() => {
-        failures.push(device.id);
-        return null;
-      });
+      const start = recipients.size
+        ? Math.min(
+            ...Array.from(
+              recipients.keys(),
+              (key) => journals[key]?.cursor ?? now - 1800000,
+            ),
+          )
+        : now;
+      const logs = !recipients.size
+        ? []
+        : await readHistory(live.id, start + 1, now).catch(() => {
+            failures.push(device.id);
+            return null;
+          });
       async function save() {
         delivered._journals = JSON.stringify(journals);
         delivered._history = JSON.stringify(history.slice(-250));
@@ -128,6 +135,61 @@ export async function monitorBreakers(
           now,
         );
       }
+      if (process.env.BREAKER_PROVISIONAL_IDS?.split(",").includes(device.id)) {
+        try {
+          const previous: Recovery | undefined = delivered._phase
+            ? JSON.parse(delivered._phase)
+            : claimed.state === "offline"
+              ? { online: false, since: now }
+              : undefined;
+          const blocks: ReturnType<typeof unpack>[] = [];
+          if (
+            live.online &&
+            previous?.online &&
+            !previous.comparison &&
+            now - previous.since >= 3600000
+          ) {
+            const stored = await db
+              .from("breaker_blocks")
+              .select("payload")
+              .eq("device_id", device.id)
+              .gt("end_ms", Math.max(previous.since, now - 86400000))
+              .not("payload", "is", null)
+              .order("start_ms", { ascending: false })
+              .limit(145);
+            if (stored.error) throw stored.error;
+            for (const row of stored.data) blocks.push(unpack(row.payload));
+          }
+          const { state: recovery, notice } = recoveryStep(
+            previous,
+            live.online,
+            now,
+            blocks,
+          );
+          if (notice) {
+            const admins = await db
+              .from("profiles")
+              .select("telegram_chat_id")
+              .eq("role", "admin")
+              .eq("telegram_alerts", true)
+              .gt("telegram_chat_id", 0);
+            if (admins.error) throw admins.error;
+            if (admins.data.length === 1) {
+              const journal = journals[String(admins.data[0].telegram_chat_id)];
+              if (!journal) throw Error("Missing destination");
+              journal.pending.push({
+                key: now + "-" + notice,
+                state: notice,
+                at: now,
+                comparison: recovery?.comparison,
+              });
+            }
+          }
+          if (recovery) delivered._phase = JSON.stringify(recovery);
+        } catch {
+          failures.push(device.id);
+        }
+      }
       await save();
       for (const [chatId, language] of recipients) {
         const journal = journals[chatId];
@@ -141,6 +203,12 @@ export async function monitorBreakers(
           escapeHtml(device.tuya_device_name ?? live.name);
         const messages: Record<string, string> = en
           ? {
+              reconnected: "Breaker back online. Measurement check started.",
+              validated: "Power agrees with the energy meter.",
+              mismatch:
+                "Power differs from the energy meter by more than 5%. Readings remain provisional.",
+              insufficient:
+                "Still waiting for sufficient continuous data after 24 hours. Checks will continue.",
               test: "TEST · Breaker notifications. No actual fault.",
               closed: "Relay closed. Supply voltage unconfirmed.",
               open: "Relay open. Cause unknown.",
@@ -149,6 +217,14 @@ export async function monitorBreakers(
               fault: "Unclassified fault.",
             }
           : {
+              reconnected:
+                "El breaker volvió a conectarse. Empezó la comprobación de las mediciones.",
+              validated:
+                "La potencia calculada coincide con el contador de energía dentro del margen del 5 %.",
+              mismatch:
+                "La diferencia supera el 5 %. Las lecturas siguen siendo provisionales.",
+              insufficient:
+                "Pasaron 24 horas y aún faltan datos continuos. Voy a seguir comprobando.",
               test: "PRUEBA · Avisos de breakers. Este mensaje no indica una falla real.",
               closed: "Relé cerrado. Tensión sin confirmar.",
               open: "Relé abierto. Causa sin confirmar.",
@@ -173,15 +249,38 @@ export async function monitorBreakers(
               " · " +
               (n.reminder ? (en ? "Reminder · " : "Recordatorio · ") : "") +
               escapeHtml(detail) +
-              (n.durationMs === undefined ? "" :
-                " · " + (n.durationMs / 1000).toLocaleString(en ? "en-GB" : "es-UY") + " s")
+              (n.comparison
+                ? " · " +
+                  n.comparison.estimated.toFixed(3) +
+                  " / " +
+                  n.comparison.kWh.toFixed(3) +
+                  " kWh · Δ " +
+                  n.comparison.errorPct.toFixed(2) +
+                  " %"
+                : "") +
+              (n.durationMs === undefined
+                ? ""
+                : " · " +
+                  (n.durationMs / 1000).toLocaleString(en ? "en-GB" : "es-UY") +
+                  " s")
             );
           }),
         );
         const response = await sendTelegramMessage({
           token,
           chatId,
-          text: "<b>" + title + "</b>\n" + lines.join("\n") + '\n<a href="'+escapeHtml(panelUrl+"?device="+device.id+"&at="+batch[0].at)+'">'+(en?"View history":"Ver historial")+'</a>',
+          text:
+            "<b>" +
+            title +
+            "</b>\n" +
+            lines.join("\n") +
+            '\n<a href="' +
+            escapeHtml(
+              panelUrl + "?device=" + device.id + "&at=" + batch[0].at,
+            ) +
+            '">' +
+            (en ? "View history" : "Ver historial") +
+            "</a>",
           parseMode: "HTML",
         }).catch(() => null);
         history.push({
@@ -192,7 +291,9 @@ export async function monitorBreakers(
         });
         if (response?.messageId) {
           journal.pending.splice(0, batch.length);
-          const lastState = batch.findLast((event) => event.state !== "test");
+          const lastState = batch.findLast((event) =>
+            /^(closed|open|offline|clear|fault)(:|$)/.test(event.state),
+          );
           if (lastState) delivered[chatId] = lastState.state.split(":")[0];
           sent++;
         } else failures.push(device.id);

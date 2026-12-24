@@ -566,6 +566,7 @@
     }
   },
   "breakerPanel": {
+    "checked": "Power checked against the meter · {error}% difference. Voltage and current have not been independently calibrated.",
     "phase": "Phase {phase}",
     "voltage": "Voltage",
     "current": "Current",

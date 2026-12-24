@@ -3,6 +3,7 @@ export type Notice = {
   at: number;
   state: string;
   reminder?: boolean;
+  comparison?: import("./breaker-validation").Comparison;
   durationMs?: number;
 };
 export type Journal = {

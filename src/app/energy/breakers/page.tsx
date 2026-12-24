@@ -1,3 +1,4 @@
+import type { Recovery } from "@/lib/energy/breaker-validation";
 import { serverNow } from "@/lib/util/server-now";
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireRole } from "@/lib/auth";
@@ -69,12 +70,20 @@ export default async function Breakers({
           .maybeSingle(),
         db
           .from("breaker_observations")
-          .select("state,observed_at")
+          .select("state,observed_at,phase:delivered->>_phase")
           .eq("property_device_id", d.id)
           .maybeSingle(),
       ]);
       if (last.error || observed.error) throw Error("Status unavailable");
-      return { ...d, last: last.data?.sample_ms, state: observed.data?.state };
+      const phase: Recovery | undefined = observed.data?.phase
+        ? JSON.parse(observed.data.phase)
+        : undefined;
+      return {
+        ...d,
+        last: last.data?.sample_ms,
+        state: observed.data?.state,
+        phase,
+      };
     }),
   );
   const blocks = await db
@@ -89,6 +98,7 @@ export default async function Breakers({
     b.payload ? [unpack(b.payload)] : [],
   );
   // Use the current equipment configuration even for previously archived raw samples.
+  const recovery = summaries.find((d) => d.id === selected.id)?.phase;
   const phaseVerified =
     process.env.BREAKER_PHASE_IDS?.split(",").includes(selected.id) ?? false;
   const phaseProvisional =
@@ -210,8 +220,16 @@ export default async function Breakers({
       </Card>
       {r?.events.length ? (
         <>
-          {phaseProvisional && (
-            <p className="rounded-lg border p-3 text-sm">{t("provisional")}</p>
+          {phaseProvisional && recovery?.comparison?.passed ? (
+            <p className="rounded-lg border p-3 text-sm">
+              {t("checked", { error: recovery.comparison.errorPct.toFixed(2) })}
+            </p>
+          ) : (
+            phaseProvisional && (
+              <p className="rounded-lg border p-3 text-sm">
+                {t("provisional")}
+              </p>
+            )
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             {[
