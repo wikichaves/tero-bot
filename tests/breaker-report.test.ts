@@ -68,3 +68,29 @@ test("out of order recovery, repeated sample, independent durations, missing tel
   assert.equal(r.phaseAGapsOver20s.length, 1);
   assert.ok(!JSON.stringify(r).includes("private"));
 });
+test("phase metrics remain separate in provisional and verified reports", () => {
+  const profile = { ...p, phaseVerified: false, phaseProvisional: true };
+  const pages = [
+    {
+      received: 10,
+      next: null,
+      rows: [
+        [1, "phase_a", "CL4AHCAABic="],
+        [2, "phase_b", "CN4AEI4AAkg="],
+        [3, "phase_c", "AAAAAAAAAAA="],
+      ] as [number, string, string][],
+    },
+  ];
+  for (const cfg of [p, profile]) {
+    const r = report(cfg, pages, 0, 10);
+    assert.equal(r.stats.W.mean, 1575);
+    assert.equal(r.stats["B.W"].mean, 584);
+    assert.equal(r.stats["B.A"].mean, 4.238);
+    assert.equal(r.stats["B.V"].mean, 227);
+    assert.equal(r.stats["C.V"].mean, 0);
+  }
+  assert.equal(
+    decode("phase_b", "CN4AEI4AAkg=", { ...p, phaseVerified: false }),
+    null,
+  );
+});

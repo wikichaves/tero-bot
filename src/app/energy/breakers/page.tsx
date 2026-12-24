@@ -88,9 +88,16 @@ export default async function Breakers({
   const parts = blocks.data.flatMap((b) =>
     b.payload ? [unpack(b.payload)] : [],
   );
+  // Use the current equipment configuration even for previously archived raw samples.
+  const phaseVerified =
+    process.env.BREAKER_PHASE_IDS?.split(",").includes(selected.id) ?? false;
+  const phaseProvisional =
+    !phaseVerified &&
+    (process.env.BREAKER_PROVISIONAL_IDS?.split(",").includes(selected.id) ??
+      false);
   const r = parts.length
     ? report(
-        parts.at(-1)!.profile,
+        { ...parts.at(-1)!.profile, phaseVerified, phaseProvisional },
         parts.flatMap((p) => p.pages),
         Math.max(start, blocks.data.find((b) => b.payload)!.start_ms),
         Math.min(end, blocks.data.at(-1)!.end_ms - 1),
@@ -203,11 +210,20 @@ export default async function Breakers({
       </Card>
       {r?.events.length ? (
         <>
+          {phaseProvisional && (
+            <p className="rounded-lg border p-3 text-sm">{t("provisional")}</p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               "V",
               "A",
               "W",
+              "B.V",
+              "B.A",
+              "B.W",
+              "C.V",
+              "C.A",
+              "C.W",
               "leakage_current",
               "total_forward_energy",
               "temp_current",
@@ -224,12 +240,25 @@ export default async function Breakers({
                       : null;
                 return typeof v === "number" ? [{ v, at: e.t }] : [];
               });
-              const unit = r.device.units[k] || k;
+              const metric = k.split(".").at(-1)!;
+              const unit = r.device.units[k] || metric;
+              const label =
+                metric === "V"
+                  ? t("voltage")
+                  : metric === "A"
+                    ? t("current")
+                    : metric === "W"
+                      ? t("power")
+                      : k;
+              const phase = k.includes(".") ? k[0] : "A";
+              const heading = ["V", "A", "W"].includes(metric)
+                ? label + " · " + t("phase", { phase })
+                : label;
               return (
                 <Card key={k}>
                   <CardContent>
                     <p className="text-sm text-muted-foreground">
-                      {k} · {stats.count} {t("sample")}
+                      {heading} · {stats.count} {t("sample")}
                     </p>
                     <strong className="text-2xl">
                       {points.at(-1)?.v} {unit}
@@ -238,7 +267,7 @@ export default async function Breakers({
                       className="my-3 w-full text-foreground"
                       viewBox="0 0 500 90"
                       role="img"
-                      aria-label={k}
+                      aria-label={heading}
                     >
                       {points.map(({ at, v }, i) => (
                         <circle
