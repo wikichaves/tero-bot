@@ -1,3 +1,6 @@
+import { tripChanges } from "@/lib/energy/breaker-properties";
+import { Properties } from "./properties";
+import { Suspense } from "react";
 import type { Recovery } from "@/lib/energy/breaker-validation";
 import { serverNow } from "@/lib/util/server-now";
 import { getTranslations, getLocale } from "next-intl/server";
@@ -36,12 +39,13 @@ export default async function Breakers({
     });
   const { data, error } = await db
     .from("property_devices")
-    .select("id,property:properties(name)")
+    .select("id,tuya_device_id,property:properties(name)")
     .eq("device_kind", "breaker");
   if (error) throw error;
   const devices = data
     .map((d) => ({
       id: String(d.id),
+      tuyaId: d.tuya_device_id,
       name:
         (Array.isArray(d.property) ? d.property[0] : d.property)?.name ?? "—",
     }))
@@ -165,6 +169,15 @@ export default async function Breakers({
           ))}
         </div>
       </div>
+      <Suspense key={selected.id} fallback={<p>{t("tuyaNow")}…</p>}>
+        <Properties
+          id={selected.tuyaId}
+          offline={
+            summaries.find((d) => d.id === selected.id)?.state === "offline"
+          }
+          time={time}
+        />
+      </Suspense>
       <p className="text-sm tabular-nums">
         {time(start)} – {time(end)} · {t("received")}{" "}
         {blocks.data.length ? time(blocks.data.at(-1)!.end_ms) : "—"}
@@ -172,7 +185,18 @@ export default async function Breakers({
       <Card>
         <CardContent className="space-y-3">
           <h3 className="font-semibold">{t("history")}</h3>
-          {!events.length && (
+          {tripChanges(r?.events ?? []).map((change) => (
+            <div
+              key={change.t}
+              className="flex flex-wrap justify-between gap-2 border-t pt-2 text-sm"
+            >
+              <time>{time(change.t)}</time>
+              <span>
+                {t("trip")} · {change.setting}
+              </span>
+            </div>
+          ))}
+          {!events.length && !tripChanges(r?.events ?? []).length && (
             <p className="text-muted-foreground">
               {r?.events.length ? t("none") : t("empty")}
             </p>

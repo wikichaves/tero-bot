@@ -26,7 +26,16 @@ const local = new Intl.DateTimeFormat("sv-SE", {
 });
 const utc = (t: number) => new Date(t).toISOString();
 export function decode(code: string, value: string, p: Profile) {
-  if (["energy_reset", "switch"].includes(code) && /^(true|false)$/.test(value))
+  if (
+    [
+      "energy_reset",
+      "switch",
+      "clear_energy",
+      "switch_prepayment",
+      "leakagecurr_test",
+    ].includes(code) &&
+    /^(true|false)$/.test(value)
+  )
     return value === "true";
   if (
     [
@@ -65,6 +74,9 @@ export function decode(code: string, value: string, p: Profile) {
       };
     return null;
   }
+  if (code === "energy_reset" && value === "empty") return null;
+  if (code === "breaker_number" || code === "breaker_id")
+    return /^\d{1,6}$/.test(value) ? value : undefined;
   if (!/^-?\d{1,12}$/.test(value)) return undefined;
   const n = Number(value);
   if (code === "countdown_1") return null;
@@ -77,6 +89,8 @@ export function decode(code: string, value: string, p: Profile) {
   if (
     [
       "total_forward_energy",
+      "balance_energy",
+      "charge_energy",
       "reverse_energy_total",
       "leakage_current",
       "temp_current",
@@ -248,6 +262,8 @@ export function profileFor(
     if (
       [
         "total_forward_energy",
+        "balance_energy",
+        "charge_energy",
         "reverse_energy_total",
         "leakage_current",
         "temp_current",
