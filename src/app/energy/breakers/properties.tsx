@@ -34,6 +34,23 @@ function read(id: string) {
   return request;
 }
 
+const versions = new Map<string, { until: number; request: Promise<string> }>();
+function firmware(id: string) {
+  const now = serverNow(),
+    old = versions.get(id);
+  if (old && old.until > now) return old.request;
+  const request = tuyaFetch<{ channel: number; current_version: string }[]>(
+    "GET",
+    "/v2.0/cloud/thing/" + encodeURIComponent(id) + "/firmware",
+  )
+    .then((items) =>
+      items.map((v) => "#" + v.channel + " · " + v.current_version).join(" / "),
+    )
+    .catch(() => "");
+  versions.set(id, { until: now + 3600000, request });
+  return request;
+}
+
 export async function Properties({
   id,
   offline,
@@ -44,7 +61,7 @@ export async function Properties({
   time: (t: number) => string;
 }) {
   const t = await getTranslations("breakerPanel");
-  const properties = await read(id);
+  const [properties, version] = await Promise.all([read(id), firmware(id)]);
   const { setting, configAt, ma, measuredAt } = leakageSummary(
     properties,
     serverNow(),
@@ -74,6 +91,15 @@ export async function Properties({
     <Card>
       <CardContent className="space-y-3">
         <h3 className="font-semibold">{t("tuyaNow")}</h3>
+        <p className="text-sm">
+          {t("firmware")} · {version || "—"}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t("absent")}{" "}
+          {["frequency", "power_factor", "temp_current"]
+            .filter((k) => !properties.some((p) => p.code === k))
+            .join(", ") || "—"}
+        </p>
         {properties.length === 0 ? (
           <p>{t("unavailable")}</p>
         ) : (

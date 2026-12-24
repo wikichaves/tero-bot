@@ -1,3 +1,4 @@
+import { Comparison } from "./comparison";
 import { tripChanges } from "@/lib/energy/breaker-properties";
 import { Properties } from "./properties";
 import { Suspense } from "react";
@@ -119,7 +120,10 @@ export default async function Breakers({
     : null;
   const events: Transition[] = blocks.data
     .flatMap((b) => b.transitions as Transition[])
-    .filter(([at]) => at >= start && at <= end);
+    .filter(
+      ([at, code]) =>
+        (code === "switch" || code === "fault") && at >= start && at <= end,
+    );
   const url = (device: string, m: number) =>
     "?device=" + device + "&minutes=" + m + (end < now ? "&at=" + at : "");
   return (
@@ -182,6 +186,9 @@ export default async function Breakers({
         {time(start)} – {time(end)} · {t("received")}{" "}
         {blocks.data.length ? time(blocks.data.at(-1)!.end_ms) : "—"}
       </p>
+      <Suspense fallback={<p>{t("compare")}…</p>}>
+        <Comparison devices={devices} start={start} end={end} time={time} />
+      </Suspense>
       <Card>
         <CardContent className="space-y-3">
           <h3 className="font-semibold">{t("history")}</h3>
@@ -269,6 +276,8 @@ export default async function Breakers({
               "leakage_current",
               "total_forward_energy",
               "temp_current",
+              "frequency",
+              "power_factor",
             ].map((k) => {
               const stats = r.stats[k];
               if (!stats) return null;
