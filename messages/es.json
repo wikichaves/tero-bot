@@ -566,6 +566,7 @@
     }
   },
   "breakerPanel": {
+    "checked": "Potencia contrastada con el contador · Diferencia del {error} %. Voltaje y corriente sin calibración independiente.",
     "phase": "Fase {phase}",
     "voltage": "Voltaje",
     "current": "Corriente",
