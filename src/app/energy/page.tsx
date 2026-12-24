@@ -492,6 +492,7 @@ export default async function EnergyPage({
   return (
     <div className="flex flex-col gap-6">
       <Header range={range} isAdmin={isAdmin} />
+      <a className="text-sm underline" href="/energy/tuya">{t("raw.title")}</a>
       {outageCards.length > 0 && (
         <PowerOutageCard
           rows={outageCards.map(({ prop, summary }) => ({ id: prop.id, name: prop.name, summary: summary! }))}

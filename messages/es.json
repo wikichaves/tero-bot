@@ -566,6 +566,22 @@
     }
   },
   "energyPage": {
+    "raw": {
+      "title": "Diagnóstico Tuya",
+      "time": "Hora de Uruguay",
+      "submit": "Consultar",
+      "hint": "Reportes de las llaves de Casa Bosque hasta 10 minutos antes y después. Valores originales sin convertir. La ausencia de registros no descarta un corte.",
+      "invalid": "Fecha no válida o futura.",
+      "empty": "No hay llaves de Casa Bosque visibles en el país seleccionado.",
+      "error": "No se pudieron consultar las llaves.",
+      "rows": "reportes",
+      "partial": "Consulta incompleta o fallida",
+      "hour": "Hora",
+      "device": "Llave",
+      "code": "Código",
+      "value": "Valor original",
+      "labels": "Fallas identificadas"
+    },
     "noMeterReadings": "Sin lecturas en este período.",
     "noAssigned": "No hay casas asignadas.",
     "periodLabel": "Período",

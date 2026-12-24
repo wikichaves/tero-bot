@@ -566,6 +566,22 @@
     }
   },
   "energyPage": {
+    "raw": {
+      "title": "Tuya diagnostics",
+      "time": "Uruguay time",
+      "submit": "Search",
+      "hint": "Casa Bosque breaker reports up to 10 minutes before and after. Raw values without conversion. Missing reports do not rule out a power outage.",
+      "invalid": "Invalid or future time.",
+      "empty": "No Casa Bosque breakers visible in the selected country.",
+      "error": "Could not load breakers.",
+      "rows": "reports",
+      "partial": "Incomplete or failed query",
+      "hour": "Time",
+      "device": "Breaker",
+      "code": "Code",
+      "value": "Raw value",
+      "labels": "Identified faults"
+    },
     "noMeterReadings": "No readings for this period.",
     "noAssigned": "No properties assigned.",
     "periodLabel": "Period",
