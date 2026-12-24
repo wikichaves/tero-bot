@@ -566,6 +566,11 @@
     }
   },
   "breakerPanel": {
+    "phase": "Fase {phase}",
+    "voltage": "Voltaje",
+    "current": "Corriente",
+    "power": "Potencia",
+    "provisional": "Lecturas provisionales por fase. Falta verificar las escalas de este modelo. La potencia de cada fase no representa el total de la propiedad.",
     "title": "Electricidad · Breakers",
     "empty": "Sin lecturas",
     "last": "Última lectura",

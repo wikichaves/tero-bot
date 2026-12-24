@@ -566,6 +566,11 @@
     }
   },
   "breakerPanel": {
+    "phase": "Phase {phase}",
+    "voltage": "Voltage",
+    "current": "Current",
+    "power": "Power",
+    "provisional": "Provisional readings by phase. This model’s scales still need verification. Each phase shows its own power, not the property total.",
     "title": "Electricity · Breakers",
     "empty": "No readings",
     "last": "Last reading",

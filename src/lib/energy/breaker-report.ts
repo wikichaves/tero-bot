@@ -9,6 +9,7 @@ export type Profile = {
   units: Record<string, string>;
   labels: string[];
   phaseVerified: boolean;
+  phaseProvisional?: boolean;
   scales: Record<string, number>;
   online: boolean | null;
   at: number;
@@ -40,12 +41,20 @@ export function decode(code: string, value: string, p: Profile) {
     const b = Buffer.from(value, "base64");
     if (!b.length || b.length > 64 || b.toString("base64") !== value)
       return undefined;
-    if (code === "phase_a" && p.phaseVerified && b.length === 8)
+    if (
+      code.startsWith("phase_") &&
+      (p.phaseVerified || p.phaseProvisional) &&
+      b.length === 8
+    ) {
+      // Keep phase A keys compatible with existing exports. Never pool phases.
+      const prefix =
+        code === "phase_a" ? "" : code.slice(-1).toUpperCase() + ".";
       return {
-        V: b.readUInt16BE() / 10,
-        A: b.readUIntBE(2, 3) / 1000,
-        W: b.readUIntBE(5, 3),
+        [prefix + "V"]: b.readUInt16BE() / 10,
+        [prefix + "A"]: b.readUIntBE(2, 3) / 1000,
+        [prefix + "W"]: b.readUIntBE(5, 3),
       };
+    }
     if (code.startsWith("alarm_set") && b.length % 4 === 0)
       return {
         unverifiedWords: Array.from({ length: b.length / 4 }, (_, i) => [
