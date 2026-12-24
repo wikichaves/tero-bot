@@ -4,12 +4,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { withCronAlerts } from "@/lib/util/cron-alert";
 import { requireCronSecret } from "@/lib/util/cron-auth";
 import { logCronSnapshot, type CronSnapshotResult } from "@/lib/util/cron-log";
-import { pack, unpack, windowFor } from "@/lib/energy/breaker-block";
+import {
+  operation,
+  operationTypes,
+  uniqueEvents,
+  type DeviceLog,
+} from "@/lib/energy/breaker-operations";
+import {
+  type Transition,
+  pack,
+  unpack,
+  windowFor,
+} from "@/lib/energy/breaker-block";
 import { profileFor, type Page } from "@/lib/energy/breaker-report";
 
 export const maxDuration = 60;
 type Result = {
-  logs: { event_time: number; code: string; value: string }[];
+  logs: DeviceLog[];
   has_next: boolean;
   current_row_key?: string;
   next_row_key?: string;
@@ -57,6 +68,7 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
         const base =
           "/v1.0/devices/" + encodeURIComponent(device.tuya_device_id);
         const pages: Page[] = [];
+        const ops: Transition[] = [];
         let cursor: string | undefined;
         do {
           if (calls >= 22 || Date.now() - now > 49000 || pages.length >= 8)
@@ -65,7 +77,7 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
           calls++;
           const res: Result = await tuyaFetch<Result>("GET", base + "/logs", {
             query: {
-              type: 7,
+              type: operationTypes + ",7",
               start_time: from,
               end_time: to - 1,
               size: 100,
@@ -80,10 +92,19 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
             (res.has_next && (!next || pages.some((p) => p.next === next)))
           )
             throw Error();
+          const rows: Page["rows"] = [];
+          for (const log of res.logs) {
+            if (Number(log.event_id) === 7 && log.code) {
+              rows.push([log.event_time, log.code, String(log.value)]);
+              continue;
+            }
+            const event = operation(log);
+            if (event && event[0] >= from && event[0] < to) ops.push(event);
+          }
           pages.push({
             next,
             received: Date.now(),
-            rows: res.logs.map((l) => [l.event_time, l.code, String(l.value)]),
+            rows,
           });
           cursor = next ?? undefined;
         } while (cursor);
@@ -106,6 +127,7 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
                 ).status,
               );
         const block = pack(profile, pages, from, to);
+        block.transitions = uniqueEvents([...block.transitions, ...ops]);
         const saved = await db
           .from("breaker_blocks")
           .upsert(
