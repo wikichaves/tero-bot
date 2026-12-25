@@ -67,7 +67,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
               .filter((prop) => scopedIds.includes(prop.id))
               .map((prop) => prop.name);
             return (
-              <Card key={p.id}>
+              <Card key={p.id} id={"mobile-user-" + p.id}>
                 <CardContent className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="font-medium">{p.full_name ?? "—"}</span>
@@ -144,7 +144,7 @@ export function UsersTable({ profiles, allProperties, scopedByProfile, selfId, b
                     .filter((prop) => scopedIds.includes(prop.id))
                     .map((prop) => prop.name);
                   return (
-                  <TableRow key={p.id}>
+                  <TableRow key={p.id} id={"user-" + p.id}>
                     <TableCell className="font-medium md:whitespace-normal [overflow-wrap:anywhere]">{p.full_name ?? "—"}</TableCell>
                     <TableCell><Badge variant="secondary">{roleLabel(p.role)}</Badge></TableCell>
                     <TableCell className="text-xs tabular-nums">{p.whatsapp ?? "—"}</TableCell>

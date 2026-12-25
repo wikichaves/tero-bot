@@ -1,3 +1,4 @@
+import { CommandSearch } from "@/components/command-search";
 import { getLocale, getTranslations } from "next-intl/server";
 import { signOut } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
@@ -53,12 +54,15 @@ export async function SupplierEnergy({ profile, start, end, children }: {
       ({...values, ts: Date.parse(taken_at)}));
     const outages = summaries.get(home.id)?.outages.map(e =>
       ({ts: Date.parse(e.firedAt), micro: e.micro})).filter(e => e.ts >= start && e.ts <= end);
-    return <section key={home.id} className="rounded-xl border p-4">
+    return <section id={"meter-" + home.id} key={home.id} className="rounded-xl border p-4">
       <h2 className="mb-3 text-xl">{home.name}</h2>
       {points.length ? <DeviceEnergyChart data={points} windowStartMs={start} windowEndMs={end} outages={outages} /> : <p>{t("energyPage.noMeterReadings")}</p>}
     </section>;
   }));
   return <div className="flex flex-col gap-6">
+    <div><CommandSearch localOnly pages={(homes ?? []).map(home => ({
+      title: home.name, group: t("nav.energy"), href: "#meter-" + home.id,
+    }))} /></div>
     {children}
     {rows.length > 0 && <PowerOutageCard rows={rows} locale={await getLocale()} />}
     {cards}

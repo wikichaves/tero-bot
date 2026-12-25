@@ -1,4 +1,21 @@
 {
+  "quickSearch": {
+    "title": "Buscar",
+    "placeholder": "Buscar secciones y registros…",
+    "loading": "Buscando…",
+    "empty": "Sin resultados",
+    "failed": "No se pudieron consultar los registros. Probá de nuevo.",
+    "keys": "↑ ↓  Navegar     ↵  Abrir     Esc  Cerrar"
+  },
+  "powerAlerts": {
+    "title": "Avisos eléctricos abiertos",
+    "help": "Falta confirmar la recuperación. Marcar un aviso como visto quita el contador en este navegador durante 90 días. El monitoreo y el historial siguen activos.",
+    "pending": "Pendiente",
+    "seen": "Visto",
+    "ack": "Marcar como visto",
+    "undo": "Marcar como pendiente",
+    "failed": "No se pudieron consultar los avisos eléctricos."
+  },
   "noAccess": {
     "message": "Tu cuenta no tiene acceso al panel.",
     "signOut": "Cerrar sesión"

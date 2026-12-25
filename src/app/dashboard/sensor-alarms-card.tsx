@@ -70,9 +70,10 @@ export async function SensorAlarmsCard({
   let eventsQ = supabase
     .from("alarm_events")
     .select(
-      "id, fired_at, trigger_value, rule:alarm_rules(metric, operator, threshold), property_device:property_devices!inner(property_id, tuya_device_name, property:properties(name), room:rooms(name))",
+      "id, fired_at, trigger_value, rule:alarm_rules(metric, operator, threshold), property_device:property_devices!inner(device_kind, property_id, tuya_device_name, property:properties(name), room:rooms(name))",
     )
     .is("resolved_at", null)
+    .eq("property_device.device_kind", "sensor")
     .in("property_device.property_id", countryPropertyIds)
     .order("fired_at", { ascending: false });
   if (allowedIds !== null) {

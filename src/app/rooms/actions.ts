@@ -1,5 +1,6 @@
 "use server";
 
+import { getActiveCountry, getCountryPropertyIds } from "@/lib/country";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -157,9 +158,8 @@ export async function resolveAlarmEvents(
     }
     deviceQuery = deviceQuery.eq("room_id", input.roomId);
   }
-  if (allowedIds !== null) {
-    deviceQuery = deviceQuery.in("property_id", allowedIds);
-  }
+  const visible = await getCountryPropertyIds(await getActiveCountry(allowedIds), allowedIds);
+  deviceQuery = deviceQuery.in("property_id", visible);
 
   const { data: devices, error: devErr } = await deviceQuery;
   if (devErr) return { error: devErr.message };
