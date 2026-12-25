@@ -1122,6 +1122,9 @@
     "powerOutageHint": "Te avisamos cuando la llave de luz de la propiedad se desconecta (probable corte de energía). Esperamos los minutos de espera configurados antes de avisar, para no notificar por cortes muy breves."
   },
   "adminTuyaPage": {
+    "quotaTitle": "Tuya agotó la cuota de prueba de IoT Core",
+    "quotaDescription": "Tero no puede actualizar los dispositivos. Las mediciones y alertas pueden estar incompletas. Revisá el consumo y la disponibilidad de IoT Core en Tuya.",
+    "quotaAction": "Abrir la plataforma de Tuya",
     "subtitle": "Integración con Smart Life / Tuya Open API.",
     "tapToRun": "Tap-to-Run",
     "diagnostics": "Diagnóstico",

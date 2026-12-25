@@ -1876,3 +1876,12 @@ create index if not exists breaker_blocks_retention on public.breaker_blocks(end
 alter table public.breaker_blocks enable row level security;
 revoke all on public.breaker_blocks from public, anon, authenticated;
 grant select,insert,update,delete on public.breaker_blocks to service_role;
+
+-- ─── Tuya quota alert cooldown ───────────────────────────────────────────
+create table if not exists public.cron_alert_cooldowns (
+  incident text primary key,
+  claimed_at timestamptz not null
+);
+alter table public.cron_alert_cooldowns enable row level security;
+revoke all on public.cron_alert_cooldowns from public, anon, authenticated;
+grant select,insert,update,delete on public.cron_alert_cooldowns to service_role;

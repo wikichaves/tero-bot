@@ -1,4 +1,5 @@
 import { setTimeout as wait } from "node:timers/promises";
+import { isTuyaQuota, quotaMessage } from "@/lib/util/tuya-quota";
 import { tuyaFetch } from "@/lib/tuya/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withCronAlerts } from "@/lib/util/cron-alert";
@@ -28,6 +29,7 @@ type Result = {
 export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
   const denied = requireCronSecret(req);
   if (denied) return denied;
+  let quota = false;
   const now = Date.now(),
     results: CronSnapshotResult[] = [];
   let calls = 0,
@@ -138,7 +140,13 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
         rows += block.sample_count;
         lag = Math.max(lag, now - to);
         results.push({ ok: true, inserted: true });
-      } catch {
+      } catch (error) {
+        if (isTuyaQuota(error)) {
+          quota = true;
+          while (results.length < devices.length)
+            results.push({ ok: false, reason: quotaMessage });
+          break;
+        }
         results.push({
           ok: false,
           reason: "Block pending retry",
@@ -155,6 +163,8 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
   } catch {
     results.push({ ok: false, reason: "Archive unavailable" });
   }
+  const quotaOnly =
+    quota && results.every((r) => r.ok || r.reason === quotaMessage);
   const failed = results.filter((r) => !r.ok).length;
   logCronSnapshot(
     "cron.breaker_archive",
@@ -164,7 +174,7 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
     { calls, rows, lag },
   );
   return Response.json(
-    { calls, rows, lag, failed },
+    { calls, rows, lag, failed, ...(quotaOnly ? { error: quotaMessage } : {}) },
     { status: failed ? 503 : 200 },
   );
 });
