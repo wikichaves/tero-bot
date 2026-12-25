@@ -1,9 +1,11 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
-import { addDays, formatISO, parseISO } from "date-fns";
+import { agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
+import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
+  Download,
   LogIn,
   CheckCircle2,
   LogOut,
@@ -366,12 +368,6 @@ async function TodayTasksCard({
   );
 }
 
-type InternalStay = Pick<Reservation, "check_in_time" | "check_out_time" | "notes"> & { agenda_id: string; property_id: string; first_night: string; last_night: string; label: string };
-
-function shiftDay(day: string, amount: number) {
-  return formatISO(addDays(parseISO(day), amount), { representation: "date" });
-}
-
 async function NextStaysCard({
   stays,
   properties,
@@ -386,35 +382,18 @@ async function NextStaysCard({
   limit: number;
 }) {
   const t = await getTranslations("dashboard");
-  const byId = new Map(properties.map((p) => [p.id, p]));
-  const internalEvents = stays.flatMap(stay => {
-    const property = byId.get(stay.property_id);
-    if (!property) return [];
-    return (["check_in", "check_out"] as const).map(dateField => ({
-      property, stay, dateField, time: dateField === "check_in" ? stay.check_in_time : stay.check_out_time,
-      date: dateField === "check_in" ? stay.first_night : shiftDay(stay.last_night, 1),
-    })).filter(event => event.date >= today);
-  });
-  const agenda = [...internalEvents, ...reservations.flatMap((reservation) => {
-    const property = byId.get(reservation.property_id);
-    if (!property) return [];
-    return (["check_in", "check_out"] as const)
-      .filter((field) => reservation[field] >= today)
-      .map((dateField) => ({
-        property, reservation, dateField, date: reservation[dateField],
-        time: dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time,
-      }));
-  })].sort((a, b) =>
-    a.date.localeCompare(b.date) ||
-    (a.time || (a.dateField === "check_in" ? "16:00" : "99:99")).localeCompare(
-      b.time || (b.dateField === "check_in" ? "16:00" : "99:99")
-    ) ||
-    Number(a.dateField === "check_in") - Number(b.dateField === "check_in")
-  );
+  const agenda = agendaEvents(properties, reservations, stays, today);
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("nextStaysTitle")}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle>{t("nextStaysTitle")}</CardTitle>
+          <a href="/dashboard/agenda.pdf" download
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent">
+            <Download className="size-4" aria-hidden />
+            {t("agendaDownload")}
+          </a>
+        </div>
         <CardDescription>{t("nextStaysDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -539,51 +518,4 @@ async function ReservationRow({
       <AgendaNote internal={internal} id={row.id} notes={row.notes} />
     </li>
   );
-}
-
-/**
- * Build the guest group composition string in the active locale.
- * - adults=1 → "1 adulto" / "1 adult"
- * - adults=2, children=1 → "2 adultos y 1 niño" / "2 adults and 1 child"
- * Falls back to "N huésped(es)" / "N guest(s)" when only `guest_count`
- * is set.
- */
-async function formatGuestGroup(
-  r: ReservationWithProperty,
-): Promise<string | null> {
-  const t = await getTranslations("guests");
-  const parts: string[] = [];
-  if (r.guest_adults && r.guest_adults > 0) {
-    parts.push(
-      r.guest_adults === 1
-        ? t("adultsOne", { n: 1 })
-        : t("adultsOther", { n: r.guest_adults }),
-    );
-  }
-  if (r.guest_children && r.guest_children > 0) {
-    parts.push(
-      r.guest_children === 1
-        ? t("childrenOne", { n: 1 })
-        : t("childrenOther", { n: r.guest_children }),
-    );
-  }
-  if (r.guest_infants && r.guest_infants > 0) {
-    parts.push(
-      r.guest_infants === 1
-        ? t("infantsOne", { n: 1 })
-        : t("infantsOther", { n: r.guest_infants }),
-    );
-  }
-  if (parts.length > 0) {
-    if (parts.length === 1) return parts[0];
-    const and = t("and");
-    if (parts.length === 2) return `${parts[0]} ${and} ${parts[1]}`;
-    return `${parts.slice(0, -1).join(", ")} ${and} ${parts[parts.length - 1]}`;
-  }
-  if (r.guest_count && r.guest_count > 0) {
-    return r.guest_count === 1
-      ? t("guestsOne", { n: 1 })
-      : t("guestsOther", { n: r.guest_count });
-  }
-  return null;
 }

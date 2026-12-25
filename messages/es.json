@@ -290,6 +290,9 @@
   "dashboard": {
     "title": "Lo próximo",
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
+    "agendaDownload": "Descargar PDF · 5 días",
+    "agendaHeading": "Llegadas y salidas",
+    "agendaEmpty": "Sin movimientos en estos cinco días.",
     "nextStaysTitle": "Próximas llegadas y salidas",
     "nextStaysDescription": "Movimientos por fecha y hora.",
     "addNote": "Agregar nota",
