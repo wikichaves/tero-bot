@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
-import { parseISO } from "date-fns";
+import { addDays, formatISO, parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   LogIn,
@@ -96,8 +96,9 @@ export default async function DashboardPage({ searchParams }: {
 
   const supabase = await createClient();
   const today = new Date();
-  const todayIso = today.toISOString().slice(0, 10);
 
+
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit" }).format(today);
   let reservationsQuery = supabase
     .from("reservations")
     .select("*, property:properties(id, name)")
@@ -129,10 +130,6 @@ export default async function DashboardPage({ searchParams }: {
   // del dashboard. Las tareas siguen accesibles desde /tasks.
 
   const internalT = await getTranslations("reservationsPage");
-  const localDay = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(today);
-  const night = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const [reservationsRes, propertiesRes, tasksRes, versions, internal] = await Promise.all([
     reservationsQuery,
     propertiesQuery,
@@ -142,7 +139,7 @@ export default async function DashboardPage({ searchParams }: {
       ? createAdminClient().from("internal_stay_labels")
           .select("property_id,label,first_night,last_night")
           .in("property_id", countryPropertyIds)
-          .gte("last_night", localDay)
+          .gte("last_night", shiftDay(todayIso, -1))
           .order("first_night")
       : null,
   ]);
@@ -177,25 +174,8 @@ export default async function DashboardPage({ searchParams }: {
       )}
 
       {internal?.error && <p role="alert">{internalT("internal")} · {internalT("loadError")}</p>}
-      {internal?.data?.map(stay => {
-        const property = properties.find(p => p.id === stay.property_id);
-        if (!property) return null;
-        return (
-          <Link key={[property.id, stay.first_night, stay.last_night].join("-")}
-            href={`/reservations?property=${property.id}`}
-            className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 hover:bg-accent">
-            <Badge variant="outline">{internalT("internal")}</Badge>
-            <PropertyThumb propertyId={property.id} cacheBuster={property.thumbnailVersion} size="xs" alt="" />
-            <span className="font-medium">{property.name} · {stay.label}</span>
-            <span className="text-sm text-muted-foreground">{internalT("nights", {
-              start: night.format(new Date(stay.first_night)),
-              end: night.format(new Date(stay.last_night)),
-            })}</span>
-          </Link>
-        );
-      })}
-
       <NextStaysCard
+        stays={internal?.data ?? []}
         properties={properties}
         reservations={reservations} today={todayIso} limit={limit}
       />
@@ -386,12 +366,20 @@ async function TodayTasksCard({
   );
 }
 
+type InternalStay = { property_id: string; first_night: string; last_night: string; label: string };
+
+function shiftDay(day: string, amount: number) {
+  return formatISO(addDays(parseISO(day), amount), { representation: "date" });
+}
+
 async function NextStaysCard({
+  stays,
   properties,
   reservations,
   today,
   limit,
 }: {
+  stays: InternalStay[];
   properties: DashboardProperty[];
   reservations: ReservationWithProperty[];
   today: string;
@@ -399,7 +387,15 @@ async function NextStaysCard({
 }) {
   const t = await getTranslations("dashboard");
   const byId = new Map(properties.map((p) => [p.id, p]));
-  const agenda = reservations.flatMap((reservation) => {
+  const internalEvents = stays.flatMap(stay => {
+    const property = byId.get(stay.property_id);
+    if (!property) return [];
+    return (["check_in", "check_out"] as const).map(dateField => ({
+      property, stay, dateField, time: null,
+      date: dateField === "check_in" ? stay.first_night : shiftDay(stay.last_night, 1),
+    })).filter(event => event.date >= today);
+  });
+  const agenda = [...internalEvents, ...reservations.flatMap((reservation) => {
     const property = byId.get(reservation.property_id);
     if (!property) return [];
     return (["check_in", "check_out"] as const)
@@ -408,7 +404,7 @@ async function NextStaysCard({
         property, reservation, dateField, date: reservation[dateField],
         time: dateField === "check_in" ? reservation.check_in_time : reservation.check_out_time,
       }));
-  }).sort((a, b) =>
+  })].sort((a, b) =>
     a.date.localeCompare(b.date) ||
     (a.time || (a.dateField === "check_in" ? "16:00" : "99:99")).localeCompare(
       b.time || (b.dateField === "check_in" ? "16:00" : "99:99")
@@ -428,9 +424,11 @@ async function NextStaysCard({
           </p>
         ) : (
           <ul className="divide-y">
-            {agenda.slice(0, limit).map(({ property, reservation, dateField, time }) => (
-              <ReservationRow key={reservation.id + dateField} property={property}
-                row={reservation} dateField={dateField} time={time} />
+            {agenda.slice(0, limit).map(event => "stay" in event ? (
+              <InternalMovement key={[event.property.id, event.stay.first_night, event.stay.last_night, event.dateField].join("-")} {...event} />
+            ) : (
+              <ReservationRow key={event.reservation.id + event.dateField} property={event.property}
+                row={event.reservation} dateField={event.dateField} time={event.time} />
             ))}
           </ul>
         )}
@@ -443,6 +441,42 @@ async function NextStaysCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+async function InternalMovement({ property, stay, date, dateField }: {
+  property: DashboardProperty; stay: InternalStay; date: string; dateField: "check_in" | "check_out";
+}) {
+  const t = await getTranslations("dashboard");
+  const internal = await getTranslations("reservationsPage");
+  const locale = await getLocale();
+  const arrival = dateField === "check_in";
+  const Icon = arrival ? LogIn : LogOut;
+  const { data } = await createAdminClient().storage.from("internal-stay-photos")
+    .createSignedUrl(`${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
+  return (
+    <li className="py-4 first:pt-0 last:pb-0">
+      <Link href={`/reservations?property=${property.id}`}
+        className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm font-medium hover:underline lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
+        <span>{formatDayShortDate(parseISO(date), locale)}</span>
+        <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival ? "bg-status-ok/10 text-status-ok" : "bg-status-warning/10 text-status-warning"}`}>
+          <Icon className="size-4" aria-hidden />
+          {t(arrival ? "checkInLabel" : "checkOutLabel")}
+        </span>
+        <span className="col-span-2 flex items-center gap-2 lg:col-span-1">
+          <PropertyThumb propertyId={property.id} cacheBuster={property.thumbnailVersion} size="xs" alt="" />
+          {property.name}
+        </span>
+        <span className="flex items-center gap-3">
+          {data?.signedUrl && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={data.signedUrl} alt="" className="size-10 rounded-full border object-cover" />
+          )}
+          {stay.label}
+        </span>
+        <Badge variant="outline">{internal("internal")}</Badge>
+      </Link>
+    </li>
   );
 }
 
