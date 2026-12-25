@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createAdminClient } from "@/lib/supabase/admin";
+import { quotaAlert, reminderMs } from "./tuya-quota";
 import { NextResponse } from "next/server";
 import {
   escapeHtml,
@@ -85,6 +87,31 @@ function summarizeErrorText(raw: string): string {
   return prefix ? `${prefix} ${summary}` : summary;
 }
 
+// Shared across both schedules and serverless instances. Fail open on storage errors.
+async function claimQuotaAlert(now: number) {
+  const table = () => createAdminClient().from("cron_alert_cooldowns");
+  const incident = "tuya-iot-core-quota";
+  const claimed_at = new Date(now).toISOString();
+  const inserted = await table().insert({ incident, claimed_at });
+  if (inserted.error) {
+    if (inserted.error.code !== "23505") throw inserted.error;
+    const updated = await table()
+      .update({ claimed_at })
+      .eq("incident", incident)
+      .lte("claimed_at", new Date(now - reminderMs).toISOString())
+      .select("incident");
+    if (updated.error) throw updated.error;
+    if (!updated.data.length) return null;
+  }
+  return async () => {
+    const { error } = await table()
+      .delete()
+      .eq("incident", incident)
+      .eq("claimed_at", claimed_at);
+    if (error) throw error;
+  };
+}
+
 async function notifyAdminCronFailure(opts: {
   cronName: string;
   error: unknown;
@@ -102,6 +129,25 @@ async function notifyAdminCronFailure(opts: {
       ? `${opts.error.name}: ${opts.error.message}`
       : String(opts.error);
   const errMsg = summarizeErrorText(rawMsg);
+  if (quotaAlert(opts.cronName, errMsg)) {
+    let release;
+    try {
+      release = await claimQuotaAlert(Date.now());
+      if (!release) return;
+    } catch {
+      console.warn("[cron-alert] quota cooldown unavailable");
+    }
+    const sent = await sendTelegramMessage({
+      chatId,
+      text: "🚨 Tuya agotó la cuota de IoT Core. El monitoreo de breakers y el historial pueden estar incompletos. Revisá la cuota en Tuya. Si persiste, volveremos a avisar en 6 horas.",
+      token: getOpsBotToken(),
+    });
+    if (!sent && release)
+      await release().catch(() =>
+        console.warn("[cron-alert] quota retry unavailable"),
+      );
+    return;
+  }
   const stack = opts.error instanceof Error ? opts.error.stack : undefined;
 
   const lines = [

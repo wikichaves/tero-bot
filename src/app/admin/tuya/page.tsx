@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Activity, Play } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { isTuyaQuota } from "@/lib/util/tuya-quota";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,22 @@ export default async function TuyaPage() {
   const result = await listDevicesGroupedByHome().catch((err: Error) => ({
     error: err.message,
   }));
+
+  if ("error" in result && isTuyaQuota(result.error)) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("quotaTitle")}</CardTitle>
+          <CardDescription>{t("quotaDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm">
+          <a className="underline" href="https://platform.tuya.com/" target="_blank" rel="noopener noreferrer">
+            {t("quotaAction")}
+          </a>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if ("error" in result) {
     return (

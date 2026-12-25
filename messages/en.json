@@ -1122,6 +1122,9 @@
     "powerOutageHint": "We alert you when the breaker for the property goes offline (likely a power cut). We wait the configured debounce minutes before alerting, to avoid notifying on very brief blips."
   },
   "adminTuyaPage": {
+    "quotaTitle": "Tuya IoT Core trial quota exhausted",
+    "quotaDescription": "Tero cannot refresh devices. Measurements and alerts may be incomplete. Check IoT Core usage and availability in Tuya.",
+    "quotaAction": "Open Tuya platform",
     "subtitle": "Smart Life / Tuya Open API integration.",
     "tapToRun": "Tap-to-Run",
     "diagnostics": "Diagnostics",
