@@ -1056,7 +1056,6 @@
       "reservations": "{count, plural, one {# reserva} other {# reservas}}",
       "blocks": "{count, plural, one {# bloqueo} other {# bloqueos}}",
       "codesGenerated": "{count, plural, one {# código generado} other {# códigos generados}}",
-      "cleaningTasks": "{count, plural, one {# limpieza agendada} other {# limpiezas agendadas}}",
       "synced": "Sincronizado: {summary}.",
       "syncedWithErrors": "{summary} ({errors, plural, one {# error} other {# errores}})",
       "deleted": "Propiedad eliminada."

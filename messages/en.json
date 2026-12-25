@@ -1056,7 +1056,6 @@
       "reservations": "{count, plural, one {# reservation} other {# reservations}}",
       "blocks": "{count, plural, one {# block} other {# blocks}}",
       "codesGenerated": "{count, plural, one {# code generated} other {# codes generated}}",
-      "cleaningTasks": "{count, plural, one {# cleaning scheduled} other {# cleanings scheduled}}",
       "synced": "Synced: {summary}.",
       "syncedWithErrors": "{summary} ({errors, plural, one {# error} other {# errors}})",
       "deleted": "Property deleted."
