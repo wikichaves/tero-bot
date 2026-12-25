@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
 import { parseISO } from "date-fns";
@@ -127,11 +128,23 @@ export default async function DashboardPage({ searchParams }: {
   // WIK-117/119: cards "Insumos" y "Mantenimiento pendiente" eliminadas
   // del dashboard. Las tareas siguen accesibles desde /tasks.
 
-  const [reservationsRes, propertiesRes, tasksRes, versions] = await Promise.all([
+  const internalT = await getTranslations("reservationsPage");
+  const localDay = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(today);
+  const night = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  const [reservationsRes, propertiesRes, tasksRes, versions, internal] = await Promise.all([
     reservationsQuery,
     propertiesQuery,
     tasksQuery,
     getThumbnailVersions(),
+    (profile.role === "admin" || profile.role === "gestor") && countryPropertyIds.length
+      ? createAdminClient().from("internal_stay_labels")
+          .select("property_id,label,first_night,last_night")
+          .in("property_id", countryPropertyIds)
+          .gte("last_night", localDay)
+          .order("first_night")
+      : null,
   ]);
 
   const { data, error } = reservationsRes;
@@ -162,6 +175,25 @@ export default async function DashboardPage({ searchParams }: {
           </CardContent>
         </Card>
       )}
+
+      {internal?.error && <p role="alert">{internalT("internal")} · {internalT("loadError")}</p>}
+      {internal?.data?.map(stay => {
+        const property = properties.find(p => p.id === stay.property_id);
+        if (!property) return null;
+        return (
+          <Link key={[property.id, stay.first_night, stay.last_night].join("-")}
+            href={`/reservations?property=${property.id}`}
+            className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 hover:bg-accent">
+            <Badge variant="outline">{internalT("internal")}</Badge>
+            <PropertyThumb propertyId={property.id} cacheBuster={property.thumbnailVersion} size="xs" alt="" />
+            <span className="font-medium">{property.name} · {stay.label}</span>
+            <span className="text-sm text-muted-foreground">{internalT("nights", {
+              start: night.format(new Date(stay.first_night)),
+              end: night.format(new Date(stay.last_night)),
+            })}</span>
+          </Link>
+        );
+      })}
 
       <NextStaysCard
         properties={properties}
