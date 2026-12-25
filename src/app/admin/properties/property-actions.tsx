@@ -36,7 +36,6 @@ export function PropertyActions({ property }: { property: Property }) {
         reservations,
         blocks,
         codes_generated,
-        cleaning_tasks_created,
         errors,
       } = r.result;
       const parts = [
@@ -45,11 +44,6 @@ export function PropertyActions({ property }: { property: Property }) {
       ];
       if (codes_generated > 0) {
         parts.push(t("toast.codesGenerated", { count: codes_generated }));
-      }
-      if (cleaning_tasks_created > 0) {
-        parts.push(
-          t("toast.cleaningTasks", { count: cleaning_tasks_created }),
-        );
       }
       const summary = parts.join(", ");
       if (errors.length > 0) {

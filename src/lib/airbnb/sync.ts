@@ -11,7 +11,6 @@ export type SyncResult = {
   reservations: number;
   blocks: number;
   codes_generated: number;
-  cleaning_tasks_created: number;
   errors: string[];
 };
 
@@ -38,7 +37,6 @@ async function syncAirbnbInternal(
     reservations: 0,
     blocks: 0,
     codes_generated: 0,
-    cleaning_tasks_created: 0,
     errors: [],
   };
 
@@ -121,9 +119,6 @@ async function syncAirbnbInternal(
         if (code.ok && !code.already_existed) result.codes_generated++;
         if (!code.ok && code.reason_code !== "no_primary_lock" && code.reason_code !== "already_expired") result.errors.push(`code:${item.uid}: ${code.reason}`);
       } catch (e) { result.errors.push(`code:${item.uid}: ${(e as Error).message}`); }
-      try {
-        if (await ensureCheckoutCleaningTask(admin, propertyId, row.check_out)) result.cleaning_tasks_created++;
-      } catch (e) { result.errors.push(`task:${item.uid}: ${(e as Error).message}`); }
   }
   return result;
 }
@@ -135,35 +130,4 @@ export async function syncAirbnb(propertyId: string, icalUrl: string, calendarOn
     if (stateError) console.error("availability.sync.state_failed");
     throw error;
   }
-}
-
-/**
- * Ensure a "Limpieza post-checkout" task exists for the given property and
- * check-out date. Idempotent: returns false if one already exists.
- */
-async function ensureCheckoutCleaningTask(
-  admin: ReturnType<typeof createAdminClient>,
-  propertyId: string,
-  checkOut: string,
-): Promise<boolean> {
-  const { data: existing, error: existErr } = await admin
-    .from("tasks")
-    .select("id")
-    .eq("property_id", propertyId)
-    .eq("kind", "limpieza")
-    .eq("due_date", checkOut)
-    .limit(1);
-  if (existErr) throw new Error(existErr.message);
-  if (existing && existing.length > 0) return false;
-
-  const { error } = await admin.from("tasks").insert({
-    property_id: propertyId,
-    kind: "limpieza",
-    title: "Limpieza post-checkout",
-    description: "Generada automáticamente al sincronizar la reserva.",
-    due_date: checkOut,
-    status: "pending",
-  });
-  if (error) throw new Error(error.message);
-  return true;
 }
