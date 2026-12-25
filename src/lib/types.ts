@@ -132,6 +132,14 @@ export type AirbnbInboundEmail = {
 /** Output of `parseAirbnbEmail()`. Discriminated by `kind`. */
 export type ParsedAirbnbEmail =
   | {
+      kind: "request";
+      reservation_code: string | null;
+      check_in: string | null;
+      check_out: string | null;
+      guest_first_name: string | null;
+      locale: "es" | "en";
+    }
+  | {
       kind: "confirmation" | "modification";
       reservation_code: string;
       guest_first_name: string | null;

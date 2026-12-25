@@ -88,7 +88,7 @@ async function main() {
       headers: raw.Headers,
     });
 
-    if (reparsed.kind === "unknown" || reparsed.kind === "cancellation") {
+    if (reparsed.kind !== "confirmation" && reparsed.kind !== "modification") {
       // cancellation is one-shot and idempotent (status=cancelled); we
       // don't re-apply it here. unknown can't be patched.
       console.log(`- ${row.message_id}: kind=${reparsed.kind}, skipping`);

@@ -51,7 +51,7 @@ const LANDMARKS: Record<Locale, Landmarks> = {
     modificationSubject:
       /reserva\s+modificada|cambio\s+en\s+la\s+reserva|nueva\s+fecha/i,
     confirmationSubject:
-      /reserva\s+confirmada|nueva\s+reserva|reserva\s+(de|para)\s+/i,
+      /reserva\s+confirmada|nueva\s+reserva\b|confirmación\s+de\s+reserva/i,
     guestName: [
       // Modern Airbnb subject: "Reserva confirmada: Juana Pérez llega el …"
       /Reserva\s+confirmada\s*[:\-]\s*([A-ZÁ-Úa-zá-ú][A-Za-zá-úÁ-Ú'’\-]+(?:\s+[A-ZÁ-Úa-zá-ú][A-Za-zá-úÁ-Ú'’\-]+){0,2})\s+llega/i,
@@ -230,7 +230,6 @@ function detectKind(
   body: string,
   l: Landmarks,
 ): "confirmation" | "cancellation" | "modification" | null {
-  const combined = `${subject}\n${body}`;
   if (l.cancellationSubject.test(subject) || l.cancellationSubject.test(body)) {
     return "cancellation";
   }
@@ -239,8 +238,7 @@ function detectKind(
   }
   if (
     l.confirmationSubject.test(subject) ||
-    l.confirmationSubject.test(body) ||
-    HM_CODE_RX.test(combined) // fallback: HM present = treat as confirmation
+    l.confirmationSubject.test(body)
   ) {
     return "confirmation";
   }
@@ -269,12 +267,7 @@ function detectKindFromTemplate(
   const t = template.toLowerCase();
   // Cancellations always carry "cancel" in the template name.
   if (t.includes("cancel")) return "cancellation";
-  // Alterations: only the "accepted/confirmed/approved" variants are
-  // actionable (they carry an HM code). The "requested" variant has only
-  // a guest first-name + listing name + alteration_id, no reservation_code,
-  // so we deliberately return null and let the HM-code check turn it into
-  // `kind=unknown` — that ensures we log the email but don't try to
-  // mis-match it against a reservation.
+  // Unapproved alterations are audited as requests by the caller.
   if (t.includes("alteration")) {
     if (/(accepted|confirmed|approved)/.test(t)) return "modification";
     return null;
@@ -443,7 +436,27 @@ export function parseAirbnbEmail(input: {
   // Postmark doesn't pass through all original headers.
   const xTemplate = findHeader(input.headers, "x-template");
   const templateKind = detectKindFromTemplate(xTemplate);
-  const kind = templateKind ?? detectKind(subject, body, l);
+  // A request can carry a real booking code, dates and projected earnings.
+  // Keep it in the inbox only. A later confirmation is a separate message.
+  const requestSubject = /solicitud\s+de\s+reserva|(?:booking|reservation)\s+request|request\s+to\s+book/i;
+  const accepted = /solicitud\s+de\s+reserva\s+(?:aceptada|confirmada)|(?:booking|reservation)\s+request\s+(?:accepted|confirmed)/i;
+  const template = xTemplate?.trim().toLowerCase();
+  if (template === "booking_reservation_reminder_to_host") {
+    return { kind: "unknown", reason: "Reservation reminder, not a confirmation" };
+  }
+  const requestTemplate = template === "booking_rtb_to_host" || template === "booking_rtb_reminder_to_host" ||
+    (template?.includes("alteration") && !templateKind);
+  const requestBody = /respond[ée]\s+(?:a\s+)?la\s+solicitud|respond\s+to\s+(?:the\s+)?(?:booking\s+)?request|aceptar\s+o\s+rechazar|accept\s+or\s+decline/i;
+  if (requestTemplate || (!templateKind && !accepted.test(subject) &&
+    (requestSubject.test(subject) || (!l.confirmationSubject.test(subject) && requestBody.test(body))))) {
+    const [check_in, check_out] = stayDates(body, locale);
+    return {
+      kind: "request", locale, check_in, check_out,
+      reservation_code: body.match(HM_CODE_RX)?.[0] ?? subject.match(HM_CODE_RX)?.[0] ?? null,
+      guest_first_name: body.match(/solicitud\s+de\s+(\p{L}[\p{L}’'-]*)\s+aceptar\s+o\s+rechazar/iu)?.[1] ?? null,
+    };
+  }
+  const kind = templateKind ?? (accepted.test(subject) ? "confirmation" : detectKind(subject, body, l));
   // Always include the X-Template in the `unknown` reason so we can grep
   // Vercel logs for new template names Airbnb introduces (e.g. eventual
   // `alteration_accepted`, review requests, payout notifications…).
