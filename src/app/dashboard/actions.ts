@@ -184,29 +184,31 @@ export async function updateReservation(input: {
   return { ok: true };
 }
 
-export async function saveAgendaNote(id: string, previous: string | null, note: string) {
+export async function saveAgendaNote(id: string, previous: string | null, note: string, internal = false) {
   const profile = await requireRole(["admin", "gestor"]);
   const input = z.object({
     id: z.string().uuid(),
+    internal: z.boolean(),
     previous: z.string().nullable(),
     note: z.string().trim().max(2000),
-  }).safeParse({ id, previous, note });
+  }).safeParse({ id, previous, note, internal });
   if (!input.success) return false;
   const allowed = await getAllowedPropertyIds(profile);
   if (allowed?.length === 0) return false;
-  let query = createAdminClient().from("reservations")
-    .update({ notes: input.data.note || null }).eq("id", id);
+  let query = createAdminClient().from(internal ? "internal_stay_labels" : "reservations")
+    .update({ notes: input.data.note || null }).eq(internal ? "agenda_id" : "id", id);
   if (allowed) query = query.in("property_id", allowed);
   query = previous === null ? query.is("notes", null) : query.eq("notes", previous);
-  const { data, error } = await query.select("id").maybeSingle();
+  const { data, error } = await query.select("property_id").maybeSingle();
   if (error || !data) return false;
   revalidatePath("/dashboard");
-  revalidatePath(`/dashboard/reservations/${id}`);
+  if (!internal) revalidatePath(`/dashboard/reservations/${id}`);
   return true;
 }
 
 export async function saveAgendaTime(input: {
   id: string;
+  internal: boolean;
   field: "check_in_time" | "check_out_time";
   previous: string | null;
   time: string;
@@ -215,23 +217,25 @@ export async function saveAgendaTime(input: {
   const parsed = z.object({
     id: z.string().uuid(),
     field: z.enum(["check_in_time", "check_out_time"]),
+    internal: z.boolean(),
     previous: z.string().nullable(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   }).safeParse(input);
   if (!parsed.success) return "failed";
-  const { id, field, previous, time } = parsed.data;
+  const { id, field, previous, time, internal } = parsed.data;
   const allowed = await getAllowedPropertyIds(profile);
   if (allowed?.length === 0) return "failed";
   const db = createAdminClient();
-  let query = db.from("reservations").update({ [field]: time })
-    .eq("id", id).neq("status", "cancelled");
+  let query = db.from(internal ? "internal_stay_labels" : "reservations")
+    .update({ [field]: time }).eq(internal ? "agenda_id" : "id", id);
+  if (!internal) query = query.neq("status", "cancelled");
   if (allowed) query = query.in("property_id", allowed);
   query = previous === null ? query.is(field, null) : query.eq(field, previous);
-  const { data, error } = await query.select("id").maybeSingle();
+  const { data, error } = await query.select("property_id").maybeSingle();
   if (error || !data) return "failed";
   revalidatePath("/dashboard");
-  revalidatePath(`/dashboard/reservations/${id}`);
-  if (field === "check_in_time" && time !== previous) {
+  if (!internal) revalidatePath(`/dashboard/reservations/${id}`);
+  if (!internal && field === "check_in_time" && time !== previous) {
     const reset = await db.from("alarm_notifications_sent").delete().eq("reservation_id", id);
     if (reset.error) return "warning";
   }

@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveAgendaTime } from "./actions";
 
-export function AgendaTime({ id, arrival, time }: {
-  id: string; arrival: boolean; time: string | null;
+export function AgendaTime({ internal = false, id, arrival, time }: {
+  internal?: boolean; id: string; arrival: boolean; time: string | null;
 }) {
   const t = useTranslations("dashboard");
   const [editing, setEditing] = useState(false);
@@ -30,7 +30,7 @@ export function AgendaTime({ id, arrival, time }: {
       if (next === time) return setEditing(false);
       start(async () => {
         const result = await saveAgendaTime({
-          id, previous: time, time: next, field: arrival ? "check_in_time" : "check_out_time",
+          internal, id, previous: time, time: next, field: arrival ? "check_in_time" : "check_out_time",
         }).catch(() => "failed");
         if (result === "failed") { toast.error(t("noteError")); return; }
         if (result === "warning") toast.warning(t("alarmResetError"));

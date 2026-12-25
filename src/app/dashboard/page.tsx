@@ -137,7 +137,7 @@ export default async function DashboardPage({ searchParams }: {
     getThumbnailVersions(),
     (profile.role === "admin" || profile.role === "gestor") && countryPropertyIds.length
       ? createAdminClient().from("internal_stay_labels")
-          .select("property_id,label,first_night,last_night")
+          .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes")
           .in("property_id", countryPropertyIds)
           .gte("last_night", shiftDay(todayIso, -1))
           .order("first_night")
@@ -366,7 +366,7 @@ async function TodayTasksCard({
   );
 }
 
-type InternalStay = { property_id: string; first_night: string; last_night: string; label: string };
+type InternalStay = Pick<Reservation, "check_in_time" | "check_out_time" | "notes"> & { agenda_id: string; property_id: string; first_night: string; last_night: string; label: string };
 
 function shiftDay(day: string, amount: number) {
   return formatISO(addDays(parseISO(day), amount), { representation: "date" });
@@ -391,7 +391,7 @@ async function NextStaysCard({
     const property = byId.get(stay.property_id);
     if (!property) return [];
     return (["check_in", "check_out"] as const).map(dateField => ({
-      property, stay, dateField, time: null,
+      property, stay, dateField, time: dateField === "check_in" ? stay.check_in_time : stay.check_out_time,
       date: dateField === "check_in" ? stay.first_night : shiftDay(stay.last_night, 1),
     })).filter(event => event.date >= today);
   });
@@ -425,7 +425,7 @@ async function NextStaysCard({
         ) : (
           <ul className="divide-y">
             {agenda.slice(0, limit).map(event => "stay" in event ? (
-              <InternalMovement key={[event.property.id, event.stay.first_night, event.stay.last_night, event.dateField].join("-")} {...event} />
+              <InternalMovement key={event.stay.agenda_id + event.dateField} {...event} />
             ) : (
               <ReservationRow key={event.reservation.id + event.dateField} property={event.property}
                 row={event.reservation} dateField={event.dateField} time={event.time} />
@@ -444,41 +444,22 @@ async function NextStaysCard({
   );
 }
 
-async function InternalMovement({ property, stay, date, dateField }: {
-  property: DashboardProperty; stay: InternalStay; date: string; dateField: "check_in" | "check_out";
+async function InternalMovement({ property, stay, dateField, time }: {
+  property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
 }) {
-  const t = await getTranslations("dashboard");
-  const internal = await getTranslations("reservationsPage");
-  const locale = await getLocale();
-  const arrival = dateField === "check_in";
-  const Icon = arrival ? LogIn : LogOut;
   const { data } = await createAdminClient().storage.from("internal-stay-photos")
     .createSignedUrl(`${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
-  return (
-    <li className="py-4 first:pt-0 last:pb-0">
-      <Link href={`/reservations?property=${property.id}`}
-        className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm font-medium hover:underline lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
-        <span>{formatDayShortDate(parseISO(date), locale)}</span>
-        <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival ? "bg-status-ok/10 text-status-ok" : "bg-status-warning/10 text-status-warning"}`}>
-          <Icon className="size-4" aria-hidden />
-          {t(arrival ? "checkInLabel" : "checkOutLabel")}
-        </span>
-        <span className="col-span-2 flex items-center gap-2 lg:col-span-1">
-          <PropertyThumb propertyId={property.id} cacheBuster={property.thumbnailVersion} size="xs" alt="" />
-          {property.name}
-        </span>
-        <span className="flex items-center gap-3">
-          {data?.signedUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={data.signedUrl} alt="" className="size-10 rounded-full border object-cover" />
-          )}
-          {stay.label}
-        </span>
-        <Badge variant="outline">{internal("internal")}</Badge>
-      </Link>
-    </li>
-  );
+  return <ReservationRow property={property} dateField={dateField} time={time} row={{
+    internal: true, id: stay.agenda_id, guest_name: stay.label, guest_photo_url: data?.signedUrl,
+    guest_location: null, notes: stay.notes, check_in: stay.first_night,
+    check_out: shiftDay(stay.last_night, 1),
+  }} />;
 }
+
+type InternalRow = Pick<Reservation, "id" | "guest_name" | "guest_location" | "notes" | "check_in" | "check_out"> & {
+  internal: true;
+  guest_photo_url?: string;
+};
 
 async function ReservationRow({
   property,
@@ -488,7 +469,7 @@ async function ReservationRow({
 }: {
   property: DashboardProperty;
   time: Reservation["check_in_time"] | Reservation["check_out_time"];
-  row: ReservationWithProperty;
+  row: ReservationWithProperty | InternalRow;
   dateField: "check_in" | "check_out";
 }) {
   const t = await getTranslations("dashboard");
@@ -496,12 +477,13 @@ async function ReservationRow({
   const dateStr = formatDayShortDate(parseISO(row[dateField]), locale);
   const arrival = dateField === "check_in";
   const Icon = arrival ? LogIn : LogOut;
-  const groupStr = await formatGuestGroup(row);
+  const internal = "internal" in row;
+  const groupStr = internal ? null : await formatGuestGroup(row);
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
       <div className="text-sm font-medium tabular-nums">
         {dateStr}
-        <AgendaTime key={time} id={row.id} arrival={arrival} time={time} />
+        <AgendaTime internal={internal} key={time} id={row.id} arrival={arrival} time={time} />
       </div>
       <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
         ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
@@ -533,7 +515,7 @@ async function ReservationRow({
           </div>
         )}
         <Link
-          href={`/dashboard/reservations/${row.id}`}
+          href={internal ? `/reservations?property=${property.id}` : `/dashboard/reservations/${row.id}`}
           className="min-w-0 flex-1 hover:underline"
         >
           <span className="block truncate text-sm font-medium">{row.guest_name ?? "—"}</span>
@@ -551,10 +533,10 @@ async function ReservationRow({
           )}
         </Link>
       </div>
-      <div className="lg:order-last">
-        <ReservationRowActions reservation={row} />
+      <div className="w-9 lg:order-last">
+        {!internal && <ReservationRowActions reservation={row} />}
       </div>
-      <AgendaNote id={row.id} notes={row.notes} />
+      <AgendaNote internal={internal} id={row.id} notes={row.notes} />
     </li>
   );
 }
