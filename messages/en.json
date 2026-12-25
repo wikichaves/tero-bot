@@ -1,4 +1,21 @@
 {
+  "quickSearch": {
+    "title": "Search",
+    "placeholder": "Search pages and records…",
+    "loading": "Searching…",
+    "empty": "No results",
+    "failed": "Could not search records. Please retry.",
+    "keys": "↑ ↓  Navigate     ↵  Open     Esc  Close"
+  },
+  "powerAlerts": {
+    "title": "Open electrical alerts",
+    "help": "Recovery is unconfirmed. Marking an alert as seen clears its badge in this browser for 90 days. Monitoring and history remain active.",
+    "pending": "Pending",
+    "seen": "Seen",
+    "ack": "Mark as seen",
+    "undo": "Mark as pending",
+    "failed": "Could not load electrical alerts."
+  },
   "noAccess": {
     "message": "Your account does not have dashboard access.",
     "signOut": "Sign out"

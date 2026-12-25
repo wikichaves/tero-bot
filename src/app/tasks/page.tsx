@@ -321,7 +321,7 @@ export default async function TasksPage({
                 const hasProperty = Boolean(task.property?.name);
 
                 return (
-                  <div key={task.id} className="flex flex-col gap-1.5 p-3">
+                  <div key={task.id} id={"mobile-task-" + task.id} className="flex flex-col gap-1.5 p-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <Link
                         href={`/tasks/${task.id}`}
@@ -424,7 +424,7 @@ export default async function TasksPage({
                       ? t("photosTooltip", { n: photos.length })
                       : undefined;
                   return (
-                    <TableRow key={task.id}>
+                    <TableRow key={task.id} id={"task-" + task.id}>
                       <TableCell className="font-medium">
                         <Link
                           href={`/tasks/${task.id}`}

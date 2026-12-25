@@ -92,16 +92,18 @@ function firstMonthsCount(bills: BillRowDerived[], n: number): number {
 }
 
 export function PropertyBillsTable({
+  expand = false,
   bills,
   allProperties,
   allocationCount,
 }: {
+  expand?: boolean;
   bills: BillRowDerived[];
   allProperties: Pick<Property, "id" | "name" | "currency">[];
   allocationCount: number;
 }) {
   const t = useTranslations("billsPage.table");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(expand);
   // Índice donde arranca el (VISIBLE_MONTHS + 1)-ésimo mes distinto: todo lo
   // anterior pertenece a los primeros dos meses y se muestra por defecto.
   const defaultCount = firstMonthsCount(bills, VISIBLE_MONTHS);
@@ -150,7 +152,7 @@ export function PropertyBillsTable({
                       </td>
                     </tr>
                   )}
-                  <TableRow>
+                  <TableRow id={"bill-" + b.id}>
                     <TableCell>
                       <div>{UTILITY_LABEL[b.utility_type]}</div>
                       <div className="text-xs text-muted-foreground sm:hidden">

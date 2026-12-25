@@ -1,3 +1,4 @@
+import { getActiveCountry, getCountryPropertyIds } from "@/lib/country";
 import { Comparison } from "./comparison";
 import { tripChanges } from "@/lib/energy/breaker-properties";
 import { Properties } from "./properties";
@@ -41,6 +42,7 @@ export default async function Breakers({
   const { data, error } = await db
     .from("property_devices")
     .select("id,tuya_device_id,property:properties(name)")
+    .in("property_id", await getCountryPropertyIds(await getActiveCountry(), null))
     .eq("device_kind", "breaker");
   if (error) throw error;
   const devices = data

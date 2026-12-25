@@ -41,7 +41,8 @@ import { billDeduplicationKey, getBillingGroup, type BillingGroup, type BillingP
  * desde el dialog si querés marcar manualmente algo cancelled.
  */
 
-export default async function FacturasPage() {
+export default async function FacturasPage({ searchParams }: { searchParams: Promise<{ bill?: string }> }) {
+  const { bill } = await searchParams;
   const profile = await requireRole(["admin", "gestor"]);
   // WIK-94: scope por property.
   const allowedIds = await getAllowedPropertyIds(profile);
@@ -141,7 +142,8 @@ export default async function FacturasPage() {
         <div className="flex flex-col gap-4">
           {[...billsByGroup.values()].map(({ group, bills: groupBills }) => (
             <PropertyBillsCard
-              key={group.key}
+              key={group.key + (bill ?? "")}
+              expand={groupBills.some(row => row.id === bill)}
               group={group}
               bills={groupBills}
               allProperties={properties}
@@ -154,10 +156,12 @@ export default async function FacturasPage() {
 }
 
 async function PropertyBillsCard({
+  expand,
   group,
   bills,
   allProperties,
 }: {
+  expand: boolean;
   group: BillingGroup;
   bills: BillRowDerived[];
   allProperties: BillingProperty[];
@@ -178,6 +182,7 @@ async function PropertyBillsCard({
       </CardHeader>
       <CardContent className="px-0 sm:px-6">
         <PropertyBillsTable
+          expand={expand}
           bills={bills}
           allProperties={allProperties}
           allocationCount={group.allocationCount}

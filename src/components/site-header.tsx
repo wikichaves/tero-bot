@@ -1,3 +1,6 @@
+import { openAlerts } from "@/app/energy/open-alerts";
+import { CommandSearch } from "./command-search";
+import { sections } from "@/app/admin/sections";
 import Link from "next/link";
 import { Bird, ChevronDown, Menu } from "lucide-react";
 import { getTranslations } from "next-intl/server";
@@ -21,7 +24,7 @@ import { UserDropdown } from "@/components/user-dropdown";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
-import { getActiveCountry, getAllowedCountries } from "@/lib/country";
+import { getActiveCountry, getAllowedCountries, getCountryPropertyIds } from "@/lib/country";
 import { CountrySwitcher } from "@/components/country-switcher";
 
 /** Navegación agrupada por rol, con la misma jerarquía en desktop y móvil.
@@ -55,41 +58,27 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
   const supabase = await createClient();
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  const visibleIds = await getCountryPropertyIds(activeCountry, allowedCountryIds);
   const [myOpenRes, myOverdueRes] = await Promise.all([
     supabase
       .from("tasks")
       .select("id", { count: "exact", head: true })
       .eq("assigned_to", profile.id)
+      .in("property_id", visibleIds)
       .in("status", ["pending", "in_progress"]),
     supabase
       .from("tasks")
       .select("id", { count: "exact", head: true })
       .eq("assigned_to", profile.id)
+      .in("property_id", visibleIds)
       .in("status", ["pending", "in_progress"])
       .lt("due_date", todayIso),
   ]);
   const myOpen = myOpenRes.count ?? 0;
   const myOverdue = myOverdueRes.count ?? 0;
 
-  // WIK-109: ya no contamos teamOpen/teamOverdue — el badge del item
-  // "Tareas" en el nav ahora muestra solo `myOpen` (asignadas a mí).
-  // Solo necesitamos el count de alarmas activas (badge de Ambientes).
-  let alarmsActive = 0;
-  if (profile.role === "admin" || profile.role === "gestor") {
-    const allowedIds = await getAllowedPropertyIds(profile);
-    let alarmsQ = supabase
-      .from("alarm_events")
-      .select("id, property_device:property_devices!inner(property_id)", {
-        count: "exact",
-        head: true,
-      })
-      .is("resolved_at", null);
-    if (allowedIds !== null) {
-      alarmsQ = alarmsQ.in("property_device.property_id", allowedIds);
-    }
-    const alarmsRes = await alarmsQ;
-    alarmsActive = alarmsRes.count ?? 0;
-  }
+  const alerts = profile.role === "admin" || profile.role === "gestor"
+    ? await openAlerts() : { sensors: 0, unread: 0 };
 
   // WIK-109: una sola sección "Tareas" → /tasks para los 3 roles.
   // El filtro de qué se muestra ahí depende del role (admin todas,
@@ -121,7 +110,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
             label: t("operations"),
             items: [
               { href: "/tasks", label: t("tasks"), badge: myOpen, urgent: myOverdue > 0 },
-              { href: "/rooms", label: t("rooms"), badge: alarmsActive, urgent: alarmsActive > 0 },
+              { href: "/rooms", label: t("rooms"), badge: alerts.sensors, urgent: alerts.sensors > 0 },
               { href: "/cameras", label: t("cameras") },
             ],
           },
@@ -135,7 +124,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
           {
             label: t("money"),
             items: [
-              { href: "/energy", label: t("energy") },
+              { href: "/energy", label: t("energy"), badge: alerts.unread, urgent: alerts.unread > 0 },
               { href: "/bills", label: t("bills") },
               { href: "/expenses", label: t("expenses") },
               { href: "/earnings", label: t("earnings") },
@@ -145,7 +134,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
             label: t("commercial"),
             items: [
               { href: "/leads", label: t("leads") },
-              { href: "/whatsapp", label: t("whatsappInbox") },
+              ...(profile.role === "admin" ? [{ href: "/whatsapp", label: t("whatsappInbox") }] : []),
             ],
           },
         ]
@@ -155,6 +144,26 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
     profile.role === "admin"
       ? { href: "/admin", label: t("admin") }
       : null;
+
+  const tr = await getTranslations();
+  const pages = [
+    ...(!isStaff && profile.role !== "agency" ? [{ href: homeHref, title: t("home"), group: t("operations") }] : []),
+    ...staffLeaves.map(item => ({ href:item.href, title:item.label, group:t("operations") })),
+    ...operationalLeaves.map(item => ({ href:item.href, title:item.label, group:t("rentals") })),
+    ...navGroups.flatMap(group => group.items.map(item => ({ href:item.href, title:item.label, group:group.label }))),
+  ];
+  if (pages.some(p => p.href === "/availability")) {
+    for (const view of ["calendar","compare"] as const) {
+      pages.push({ href:"/availability?view="+view, title:tr("availability."+view), group:t("availability") });
+    }
+  }
+  if (adminLeaf) {
+    pages.push({href:adminLeaf.href, title:adminLeaf.label, group:t("admin")});
+    for (const section of sections) for (const card of section.cards) {
+      pages.push({ href:card.href, title:tr("adminPage.cards."+card.key+".title"), group:t("admin") });
+    }
+    pages.push({href:"/energy/breakers", title:tr("breakerPanel.title"), group:t("energy")});
+  }
 
   return (
     <>
@@ -179,7 +188,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden"
+                className="min-[1120px]:hidden"
                 aria-label={t("openMenu")}
               />
             }
@@ -224,11 +233,11 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
           className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight"
         >
           <Bird className="h-5 w-5" />
-          tero.bot
+          <span className="hidden min-[365px]:inline">tero.bot</span>
         </Link>
 
         {/* Desktop inline nav. */}
-        <nav className="hidden min-w-0 items-center gap-4 whitespace-nowrap text-sm font-medium text-muted-foreground lg:flex">
+        <nav className="hidden min-w-0 items-center gap-4 whitespace-nowrap text-sm font-medium text-muted-foreground min-[1120px]:flex">
           {staffLeaves.map((it) => (
             <NavLink key={it.href} {...it} overdueTooltip={t("overdueTooltip")} />
           ))}
@@ -244,6 +253,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <CommandSearch key={profile.id + profile.role + activeCountry} pages={pages} />
         {!isStaff && <CountrySwitcher country={activeCountry} countries={allowedCountries} />}
         {/* WIK-151: ModeToggle se movió al footer global (junto con
             LanguageSelector). Acá queda solo el user dropdown. */}
