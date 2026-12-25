@@ -290,6 +290,9 @@
   "dashboard": {
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
+    "agendaDownload": "Download PDF · 5 days",
+    "agendaHeading": "Arrivals and departures",
+    "agendaEmpty": "No movements in these five days.",
     "nextStaysTitle": "Upcoming arrivals and departures",
     "nextStaysDescription": "Arrivals and departures by date and time.",
     "addNote": "Add note",
