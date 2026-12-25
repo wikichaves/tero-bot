@@ -1899,12 +1899,26 @@ alter table public.tuya_api_meter enable row level security;
 revoke all on public.tuya_api_meter from public, anon, authenticated;
 grant select,insert,update on public.tuya_api_meter to service_role;
 
+alter table public.tuya_api_meter add column if not exists last_seen timestamptz;
+
 create or replace function public.count_tuya_request(category_in text, outcome_in text)
 returns void language sql security invoker set search_path = '' as $$
-  insert into public.tuya_api_meter as meter(month_start,category,outcome,requests)
-  values (date_trunc('month',now() at time zone 'UTC')::date,category_in,outcome_in,1)
+  insert into public.tuya_api_meter as meter(month_start,category,outcome,requests,last_seen)
+  values (date_trunc('month',now() at time zone 'UTC')::date,category_in,outcome_in,1,now())
   on conflict (month_start,category,outcome)
-  do update set requests=meter.requests+1;
+  do update set requests=meter.requests+1, last_seen=greatest(meter.last_seen,excluded.last_seen);
 $$;
 revoke all on function public.count_tuya_request(text,text) from public, anon, authenticated;
 grant execute on function public.count_tuya_request(text,text) to service_role;
+
+-- Tuya archive filter verification
+create table if not exists public.tuya_filter_checks (
+  incident_at timestamptz primary key,
+  lease_until timestamptz not null default '-infinity',
+  started_message bigint,
+  results jsonb not null default '{}'::jsonb,
+  summary_message bigint
+);
+alter table public.tuya_filter_checks enable row level security;
+revoke all on public.tuya_filter_checks from public, anon, authenticated;
+grant select,insert,update on public.tuya_filter_checks to service_role;

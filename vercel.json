@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/tuya-filter-check",
+      "schedule": "8,18,28,38,48,58 * * * *"
+    },
+    {
       "path": "/api/cron/breaker-archive",
       "schedule": "4,14,24,34,44,54 * * * *"
     },
