@@ -8,6 +8,8 @@ export function shiftDay(day: string, amount: number) {
   return formatISO(addDays(parseISO(day), amount), { representation: "date" });
 }
 
+export const agendaPdfEnd = (start: string) => shiftDay(start, 6);
+
 export function agendaEvents<P extends {id: string; name: string}, R extends Pick<Reservation,
   "property_id" | "check_in" | "check_out" | "check_in_time" | "check_out_time">>(
   properties: P[], reservations: R[], stays: InternalStay[], today: string,
