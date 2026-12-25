@@ -1699,6 +1699,9 @@
     "submit": "Save lead"
   },
   "reservationsPage": {
+    "internal": "Internal use",
+    "nights": "Nights from {start} through {end} inclusive",
+    "blocked": "These dates overlap a block or reservation. Check Availability before saving.",
     "title": "Reservations",
     "description": "Airbnb and direct stays, by country and property.",
     "create": "New manual reservation",

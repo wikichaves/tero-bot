@@ -1922,3 +1922,17 @@ create table if not exists public.tuya_filter_checks (
 alter table public.tuya_filter_checks enable row level security;
 revoke all on public.tuya_filter_checks from public, anon, authenticated;
 grant select,insert,update on public.tuya_filter_checks to service_role;
+
+-- ─── Internal stay labels ───
+-- Private annotations only. Availability remains owned by local and imported blocks.
+create table if not exists public.internal_stay_labels (
+  property_id uuid not null references public.properties(id) on delete cascade,
+  first_night date not null,
+  last_night date not null,
+  label text not null check (length(trim(label)) between 1 and 200),
+  primary key (property_id, first_night, last_night),
+  check (first_night <= last_night)
+);
+alter table public.internal_stay_labels enable row level security;
+revoke all on public.internal_stay_labels from public, anon, authenticated;
+grant select, insert, update, delete on public.internal_stay_labels to service_role;
