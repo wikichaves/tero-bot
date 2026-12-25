@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireRole } from "@/lib/auth";
@@ -27,8 +28,20 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const requestedPage = typeof params.page === "string" ? Number(params.page) : 1;
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 100000) : 1;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const propertyIds = selectedProperty ? [selectedProperty] : properties.map(p => p.id);
+  const stays: { property_id: string; first_night: string; last_night: string; label: string }[] = [];
+  if (page === 1 && period !== "cancelled" && propertyIds.length) {
+    let labels = createAdminClient().from("internal_stay_labels")
+      .select("property_id,first_night,last_night,label").in("property_id", propertyIds);
+    if (period === "past") labels = labels.lt("last_night", today);
+    if (period === "current") labels = labels.lte("first_night", today).gte("last_night", today);
+    if (period === "future") labels = labels.gt("first_night", today);
+    const result = await labels.order("first_night", { ascending: period === "future" });
+    if (result.error) throw new Error(t("loadError"));
+    stays.push(...result.data);
+  }
   const size = 50;
-  let query = db.from("reservations").select("id,property_id,guest_name,check_in,check_out,source,status,payout_amount,payout_currency", { count: "exact" }).in("property_id", selectedProperty ? [selectedProperty] : properties.map(p => p.id));
+  let query = db.from("reservations").select("id,property_id,guest_name,check_in,check_out,source,status,payout_amount,payout_currency", { count: "exact" }).in("property_id", propertyIds);
   if (period === "cancelled") query = query.eq("status", "cancelled");
   else query = query.neq("status", "cancelled");
   if (period === "past") query = query.lte("check_out", today);
@@ -53,6 +66,13 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
       <Button type="submit" variant="outline">{t("filter")}</Button>
     </form>
     <nav aria-label={t("period")} className="flex flex-wrap gap-2">{(["all", "current", "future", "past", "cancelled"] as const).map(value => <Link key={value} href={href(1, value)} aria-current={period === value ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm ${period === value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{t(value)}</Link>)}</nav>
+    {stays.length > 0 && <section className="space-y-3">
+      <h2 className="text-xl">{t("internal")}</h2>
+      {stays.map(stay => <div key={[stay.property_id, stay.first_night, stay.last_night].join("-")} className="space-y-1 rounded-xl border bg-card p-4">
+        <p className="font-medium">{stay.label} · {propertyMap.get(stay.property_id)?.name}</p>
+        <p className="text-sm text-muted-foreground">{t("nights", { start: date(stay.first_night), end: date(stay.last_night) })}</p>
+      </div>)}
+    </section>}
     <p className="text-sm text-muted-foreground">{t("count", { count: count ?? 0 })}</p>
     <div className="grid gap-3">
       {rows.map(row => { const property = propertyMap.get(row.property_id); return <Link href={`/dashboard/reservations/${row.id}`} key={row.id} className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center">

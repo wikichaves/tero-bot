@@ -51,6 +51,7 @@ export async function createManualReservation(input: Record<string, string>) {
     payout_currency: value.payout_amount === "" ? null : value.payout_currency,
     notes: value.notes || null,
   }).select("id").single();
+  if (error?.code === "23P01") return { error: t("blocked") };
   if (error?.code === "23505") {
     const { data: retry } = await db.from("reservations").select("id").eq("source", "manual").eq("external_id", externalId).maybeSingle();
     if (retry) return { id: retry.id, duplicate: true };

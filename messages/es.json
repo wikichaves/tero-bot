@@ -1699,6 +1699,9 @@
     "submit": "Guardar lead"
   },
   "reservationsPage": {
+    "internal": "Uso interno",
+    "nights": "Noches del {start} al {end} inclusive",
+    "blocked": "Las fechas coinciden con un bloqueo o una reserva. Revisá Disponibilidad antes de guardar.",
     "title": "Reservas",
     "description": "Estadías de Airbnb y reservas directas, por país y propiedad.",
     "create": "Nueva reserva manual",
