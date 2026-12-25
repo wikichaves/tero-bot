@@ -1936,3 +1936,10 @@ create table if not exists public.internal_stay_labels (
 alter table public.internal_stay_labels enable row level security;
 revoke all on public.internal_stay_labels from public, anon, authenticated;
 grant select, insert, update, delete on public.internal_stay_labels to service_role;
+
+-- ─── Internal stay agenda ───
+alter table public.internal_stay_labels
+  add column if not exists agenda_id uuid not null default gen_random_uuid() unique,
+  add column if not exists check_in_time time not null default '16:00',
+  add column if not exists check_out_time time not null default '10:00',
+  add column if not exists notes text check (length(notes) <= 2000);
