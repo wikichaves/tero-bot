@@ -103,10 +103,10 @@ export async function renderAgenda(rows: Row[], options: {
       }
       text(formatAgendaTime(r.time),36,y+17,16,bold);
       // Mirror the door, keeping the arrow pointing right as in the dashboard.
-      const symbolY = page!.getHeight() - y - 29;
+      const symbolY = page!.getHeight() - y - 29.5;
       const stroke = (x1: number, y1: number, x2: number, y2: number) =>
-        page!.drawLine({ start: { x: x1, y: symbolY + y1 },
-          end: { x: x2, y: symbolY + y2 }, thickness: 1.45, color: ink });
+        page!.drawLine({ start: { x: 36 + (x1 - 36) * 0.6, y: symbolY + y1 * 0.6 },
+          end: { x: 36 + (x2 - 36) * 0.6, y: symbolY + y2 * 0.6 }, thickness: 1, color: ink });
       const door = r.arrival ? 51 : 37;
       const edge = r.arrival ? 46 : 42;
       stroke(door, -6, door, 6);
@@ -116,7 +116,7 @@ export async function renderAgenda(rows: Row[], options: {
       stroke(tip - 10, 0, tip, 0);
       stroke(tip - 4, 4, tip, 0);
       stroke(tip - 4, -4, tip, 0);
-      text(r.kind,57,y+33,10,bold);
+      text(r.kind,49,y+33,10,bold);
       const img = r.photo && images.get(r.photo);
       const pos = { x:226, y:page!.getHeight()-y-38, width:36, height:36 };
       if (img) page!.drawImage(img,pos);
