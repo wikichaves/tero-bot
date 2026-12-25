@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Pencil, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { formatAgendaTime } from "./agenda-time-format";
 import { saveAgendaTime } from "./actions";
 
 export function AgendaTime({ internal = false, id, arrival, time }: {
@@ -19,7 +20,7 @@ export function AgendaTime({ internal = false, id, arrival, time }: {
     <button type="button" onClick={() => setEditing(true)}
       className="ml-2 inline-flex items-center gap-1 text-muted-foreground hover:text-foreground lg:ml-0 lg:flex">
       <span className="sr-only">{label}: </span>
-      {value || t("setTime")}
+      {value ? formatAgendaTime(value) : t("setTime")}
       <Pencil className="size-3" aria-hidden />
     </button>
   );

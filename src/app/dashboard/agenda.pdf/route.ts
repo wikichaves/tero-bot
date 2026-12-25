@@ -4,8 +4,7 @@ import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { getActiveCountry, getCountryPropertyIds } from "@/lib/country";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { propertyThumbnailUrl } from "@/lib/properties/thumbnails";
-import { agendaEvents, formatGuestGroup, shiftDay } from "../agenda";
+import { agendaPdfEnd, agendaEvents, formatGuestGroup, shiftDay } from "../agenda";
 import { renderAgenda } from "./render";
 
 export async function GET() {
@@ -20,7 +19,7 @@ export async function GET() {
   const start = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
-  const end = shiftDay(start, 4);
+  const end = agendaPdfEnd(start);
   const [properties, reservations, stays] = await Promise.all([
     db.from("properties").select("id,name").in("id", ids).eq("is_rental", true).throwOnError(),
     db.from("reservations").select("property_id,check_in,check_out,check_in_time,check_out_time,guest_name,guest_photo_url,guest_location,guest_count,guest_adults,guest_children,guest_infants,notes")
@@ -34,7 +33,7 @@ export async function GET() {
     const base = {
       arrival, date: event.date, kind: t(arrival ? "checkInLabel" : "checkOutLabel"),
       time: event.time?.slice(0, 5) || (arrival ? "16:00" : "—"),
-      property: event.property.name, thumbnail: propertyThumbnailUrl(event.property.id),
+      property: event.property.name,
     };
     if ("stay" in event) {
       const s = event.stay;
