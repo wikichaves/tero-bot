@@ -86,6 +86,9 @@ async function processAirbnbInbound(
       .eq("message_id", messageId)
       .maybeSingle().throwOnError();
     if (existing?.processing_completed_at) {
+      if (existing.parsed_kind === "request") {
+        return NextResponse.json({ ok: true, deduped: true });
+      }
       try {
         const payout = payoutFromEmail(body);
         if (payout) {
@@ -145,6 +148,10 @@ async function processAirbnbInbound(
 
   if (!inboundRowId) {
     return NextResponse.json({ ok: false, error: "inbound persistence failed" }, { status: 503 });
+  }
+
+  if (parsed.kind === "request") {
+    return NextResponse.json({ ok: true, kind: parsed.kind });
   }
 
   try {
