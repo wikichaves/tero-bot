@@ -1,3 +1,4 @@
+import { Usage } from "./usage";
 import Link from "next/link";
 import { Activity, Play } from "lucide-react";
 import { format } from "date-fns";
@@ -49,6 +50,10 @@ const DEVICE_KIND_LABEL_KEY: Record<DeviceKind, string> = {
 };
 
 export default async function TuyaPage() {
+  return <div className="flex flex-col gap-6"><Usage /><TuyaDevices /></div>;
+}
+
+async function TuyaDevices() {
   const t = await getTranslations("adminTuyaPage");
   const result = await listDevicesGroupedByHome().catch((err: Error) => ({
     error: err.message,

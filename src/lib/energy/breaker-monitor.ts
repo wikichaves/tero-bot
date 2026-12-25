@@ -12,7 +12,7 @@ import {
 import { planEvents, type Journal } from "./breaker-events";
 import { unpack } from "./breaker-block";
 import { recoveryStep, type Recovery } from "./breaker-validation";
-import { breakerState } from "./breaker-state";
+import { breakerState, inventoryStatus } from "./breaker-state";
 
 /** At-least-once delivery; checkpoints after send may duplicate on a process crash. */
 export async function monitorBreakers(
@@ -24,6 +24,10 @@ export async function monitorBreakers(
   describe: (id: string, code: number, en: boolean) => Promise<string>,
   now: number,
   panelUrl: string,
+  onStatus?: (
+    id: string,
+    items: Awaited<ReturnType<typeof getDeviceStatus>>,
+  ) => void,
 ) {
   const db = createAdminClient(),
     token = getOpsBotToken();
@@ -76,7 +80,10 @@ export async function monitorBreakers(
     if (claimError) throw claimError;
     if (!claimed) continue;
     try {
-      const status = live.online ? await getDeviceStatus(live.id) : [];
+      const status = live.online
+        ? (inventoryStatus(live.status) ?? (await getDeviceStatus(live.id)))
+        : [];
+      if (live.online) onStatus?.(device.id, status);
       const state = breakerState(live.online, status);
       const code = Number(status.find((s) => s.code === "fault")?.value);
       const current =

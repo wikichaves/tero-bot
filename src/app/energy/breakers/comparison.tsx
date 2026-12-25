@@ -1,53 +1,16 @@
 import { getTranslations } from "next-intl/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { tuyaFetch } from "@/lib/tuya/client";
-import { serverNow } from "@/lib/util/server-now";
 import { type Transition, unpack } from "@/lib/energy/breaker-block";
 import { report } from "@/lib/energy/breaker-report";
 import { wifiTrip } from "@/lib/energy/breaker-properties";
 import {
-  type DeviceLog,
   type Entry,
-  operation,
-  operationTypes,
   correlate,
   timeline,
 } from "@/lib/energy/breaker-operations";
 import { Card, CardContent } from "@/components/ui/card";
 
 type Device = { name: string; id: string; tuyaId: string };
-const recent = new Map<
-  string,
-  {
-    until: number;
-    request: Promise<{ events: Transition[]; complete: boolean }>;
-  }
->();
-function latest(id: string) {
-  const now = serverNow(),
-    prev = recent.get(id);
-  if (prev && now < prev.until) return prev.request;
-  const request = tuyaFetch<{ logs: DeviceLog[]; has_next: boolean }>(
-    "GET",
-    "/v1.0/devices/" + encodeURIComponent(id) + "/logs",
-    {
-      query: {
-        type: operationTypes,
-        start_time: now - 3600000,
-        end_time: now,
-        size: 100,
-      },
-    },
-  )
-    .then((r) => ({
-      events: r.logs.map(operation).filter((e): e is Transition => !!e),
-      complete: r.has_next === false,
-    }))
-    .catch(() => ({ events: [], complete: false }));
-  recent.set(id, { until: now + 300000, request });
-  return request;
-}
-
 type Block = {
   payload: string | null;
   transitions: Transition[];
@@ -57,7 +20,6 @@ type Block = {
 function summarize(
   device: Device,
   blocks: Block[],
-  live: Transition[],
   start: number,
   end: number,
 ) {
@@ -78,7 +40,6 @@ function summarize(
     : null;
   const data = blocks
     .flatMap((b) => b.transitions)
-    .concat(live)
     .filter((e) => e[0] >= start && e[0] <= end);
   const events = timeline(device.id, data);
   const prev = new Map<string, string>();
@@ -158,21 +119,25 @@ export async function Comparison({
   const included = devices.filter((d) => !enabled || enabled.includes(d.id));
   const rows = await Promise.all(
     included.map(async (d) => {
-      const [res, now] = await Promise.all([
-        db
-          .from("breaker_blocks")
-          .select("start_ms,end_ms,payload,transitions")
-          .eq("device_id", d.id)
-          .gt("end_ms", start)
-          .lte("start_ms", end)
-          .order("start_ms"),
-        end > serverNow() - 3600000
-          ? latest(d.tuyaId)
-          : { events: [], complete: true },
-      ]);
+      const res = await db
+        .from("breaker_blocks")
+        .select("start_ms,end_ms,payload,transitions")
+        .eq("device_id", d.id)
+        .gt("end_ms", start)
+        .lte("start_ms", end)
+        .order("start_ms");
+      const blocks: Block[] = res.data ?? [];
       return {
-        ...summarize(d, res.data ?? [], now.events, start, end),
-        partial: !!res.error || !now.complete,
+        ...summarize(d, blocks, start, end),
+        partial:
+          !!res.error ||
+          !blocks.length ||
+          blocks.at(-1)!.end_ms < end - 1200000 ||
+          blocks[0].start_ms > start ||
+          blocks.some(
+            (b, i) =>
+              !b.payload || (i > 0 && blocks[i - 1].end_ms < b.start_ms),
+          ),
       };
     }),
   );

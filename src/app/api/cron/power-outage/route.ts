@@ -5,7 +5,10 @@ import {
   getDeviceFaultLogs,
 } from "@/lib/tuya/fault-logs";
 import { monitorBreakers } from "@/lib/energy/breaker-monitor";
-import { NextResponse } from "next/server";
+import { parseEnergyReading, type TuyaStatusItem } from "@/lib/tuya/energy";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { checkBudget } from "./budget";
+import { after, NextResponse } from "next/server";
 import { evaluatePowerOutages } from "@/lib/sensors/power-outage";
 import { withCronAlerts } from "@/lib/util/cron-alert";
 import { requireCronSecret } from "@/lib/util/cron-auth";
@@ -24,8 +27,33 @@ export const maxDuration = 60;
 export const GET = withCronAlerts("power-outage", async (request: Request) => {
   const unauthorized = requireCronSecret(request);
   if (unauthorized) return unauthorized;
+  after(checkBudget);
 
   const start = Date.now();
+  const readings = new Map<string, TuyaStatusItem[]>();
+  // Reuse only complete, fresh readings. The hourly job fills any gaps.
+  if (new Date(start).getUTCMinutes() < 3)
+    after(async () => {
+      const db = createAdminClient();
+      for (const [id, status] of readings) {
+        const reading = parseEnergyReading(status);
+        if (
+          !Object.values(reading).every(
+            (v) => typeof v === "number" && Number.isFinite(v),
+          )
+        )
+          continue;
+        const { error } = await db
+          .from("energy_snapshots")
+          .insert({
+            property_device_id: id,
+            taken_at: new Date(start).toISOString(),
+            ...reading,
+          });
+        if (error && error.code !== "23505")
+          console.warn("[power-outage] snapshot deferred to hourly job");
+      }
+    });
   try {
     const specs = new Map<string, Promise<string[]>>();
     function labels(id: string) {
@@ -57,7 +85,11 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
               overload_alarm: "Overload",
               outage_alarm: "Outage",
               surge_alarm: "Surge",
-              ov_vol:"Overvoltage",undervoltage_alarm:"Undervoltage",temp_dif_fault:"Temperature fault",high_power_alarm:"High power",ov_cr:"Overcurrent",
+              ov_vol: "Overvoltage",
+              undervoltage_alarm: "Undervoltage",
+              temp_dif_fault: "Temperature fault",
+              high_power_alarm: "High power",
+              ov_cr: "Overcurrent",
             }
           : {
               leakagecurr_alarm: "Fuga de corriente",
@@ -65,7 +97,11 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
               overload_alarm: "Sobrecarga",
               outage_alarm: "Corte",
               surge_alarm: "Pico de tensión",
-              ov_vol:"Sobretensión",undervoltage_alarm:"Baja tensión",temp_dif_fault:"Falla de temperatura",high_power_alarm:"Potencia alta",ov_cr:"Sobrecorriente",
+              ov_vol: "Sobretensión",
+              undervoltage_alarm: "Baja tensión",
+              temp_dif_fault: "Falla de temperatura",
+              high_power_alarm: "Potencia alta",
+              ov_cr: "Sobrecorriente",
             };
         return (
           (en ? "Alarm · " : "Alarma · ") +
@@ -76,7 +112,8 @@ export const GET = withCronAlerts("power-outage", async (request: Request) => {
         );
       },
       start,
-      APP_URL+"/energy/breakers",
+      APP_URL + "/energy/breakers",
+      (id, status) => readings.set(id, status),
     );
     console.log(
       JSON.stringify({

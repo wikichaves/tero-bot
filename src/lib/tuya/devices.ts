@@ -1,3 +1,4 @@
+import { isTuyaQuota } from "@/lib/util/tuya-quota";
 import "server-only";
 import { tuyaFetch } from "./client";
 
@@ -14,6 +15,7 @@ export type TuyaDevice = {
   category?: string;
   category_name?: string;
   online: boolean;
+  status?: { code: string; value: string | number | boolean }[];
   ip?: string;
   time_zone?: string;
   active_time?: number;
@@ -51,14 +53,14 @@ export async function listAppUsers(): Promise<TuyaAppUser[]> {
   // 1. Newer Cloud-Project-scoped endpoint (works with most current setups)
   try {
     const r = await tuyaFetch<
-      | TuyaAppUser[]
-      | { list?: TuyaAppUser[]; users?: TuyaAppUser[] }
+      TuyaAppUser[] | { list?: TuyaAppUser[]; users?: TuyaAppUser[] }
     >("GET", "/v1.0/iot-01/associated-users/users", {
       query: { page_no: 1, page_size: 50 },
     });
     const users = Array.isArray(r) ? r : (r?.list ?? r?.users ?? []);
     if (users.length > 0) return users;
-  } catch {
+  } catch (error) {
+    if (isTuyaQuota(error)) throw error;
     /* fall through */
   }
 
@@ -72,7 +74,8 @@ export async function listAppUsers(): Promise<TuyaAppUser[]> {
       });
       const users = Array.isArray(r) ? r : (r?.list ?? r?.users ?? []);
       if (users.length > 0) return users;
-    } catch {
+    } catch (error) {
+      if (isTuyaQuota(error)) throw error;
       /* try next schema */
     }
   }
@@ -152,10 +155,9 @@ export async function listAllDevices(): Promise<{
  * Get rich detail for a single device (status, online, capabilities).
  */
 export async function getDevice(deviceId: string) {
-  return tuyaFetch<TuyaDevice & { status?: { code: string; value: unknown }[] }>(
-    "GET",
-    `/v1.0/devices/${deviceId}`,
-  );
+  return tuyaFetch<
+    TuyaDevice & { status?: { code: string; value: unknown }[] }
+  >("GET", `/v1.0/devices/${deviceId}`);
 }
 
 export type TuyaHome = {
@@ -208,6 +210,7 @@ export async function listDevicesGroupedByHome(): Promise<{
         const devices = await listDevicesForHome(home.home_id);
         return { home, devices };
       } catch (e) {
+        if (isTuyaQuota(e)) throw e;
         console.warn(
           `[listDevicesGroupedByHome] home ${home.home_id} failed:`,
           (e as Error).message,
