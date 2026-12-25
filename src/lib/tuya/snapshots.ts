@@ -62,9 +62,26 @@ export async function snapshotAllDevices(): Promise<{
     throw readError;
   });
 
+  const hour = new Date();
+  hour.setUTCMinutes(0, 0, 0);
+  const { data: existing } = await admin
+    .from("energy_snapshots")
+    .select("property_device_id")
+    .gte("taken_at", hour.toISOString())
+    .lt("taken_at", new Date(hour.getTime() + 3600000).toISOString());
+  const done = new Set(existing?.map((r) => r.property_device_id));
   const results: SnapshotResult[] = await mapWithConcurrency(
     devices ?? [],
     async (d): Promise<SnapshotResult> => {
+      if (done.has(d.id))
+        return {
+          property_device_id: d.id,
+          tuya_device_id: d.tuya_device_id,
+          device_name: d.tuya_device_name,
+          ok: true,
+          inserted: false,
+          reason: "already snapshotted this hour",
+        };
       try {
         // WIK-161 v2: retry con backoff ante 429 / timeouts. El
         // `shouldRetry` default solo reintenta esos casos —
@@ -142,8 +159,7 @@ export async function snapshotAllDevices(): Promise<{
           lower.includes("function not support") ||
           lower.includes("not supported"); // covers other "X not supported" variants
         const isOtherTuyaHome =
-          lower.includes("permission den") ||
-          lower.includes("no permission");
+          lower.includes("permission den") || lower.includes("no permission");
         if (isNotEnergyMeter || isOtherTuyaHome) {
           return {
             property_device_id: d.id,

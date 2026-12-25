@@ -14,7 +14,7 @@
     },
     {
       "path": "/api/cron/energy-snapshot",
-      "schedule": "0 * * * *"
+      "schedule": "3 * * * *"
     },
     {
       "path": "/api/cron/inbound-purge",

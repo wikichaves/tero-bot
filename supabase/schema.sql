@@ -1885,3 +1885,26 @@ create table if not exists public.cron_alert_cooldowns (
 alter table public.cron_alert_cooldowns enable row level security;
 revoke all on public.cron_alert_cooldowns from public, anon, authenticated;
 grant select,insert,update,delete on public.cron_alert_cooldowns to service_role;
+
+-- ─── Tuya monthly API meter ───────────────────────────────────────────
+create table if not exists public.tuya_api_meter (
+  month_start date not null,
+  category text not null,
+  outcome text not null check (outcome in ('ok','error','quota')),
+  requests bigint not null default 0,
+  first_seen timestamptz not null default now(),
+  primary key (month_start,category,outcome)
+);
+alter table public.tuya_api_meter enable row level security;
+revoke all on public.tuya_api_meter from public, anon, authenticated;
+grant select,insert,update on public.tuya_api_meter to service_role;
+
+create or replace function public.count_tuya_request(category_in text, outcome_in text)
+returns void language sql security invoker set search_path = '' as $$
+  insert into public.tuya_api_meter as meter(month_start,category,outcome,requests)
+  values (date_trunc('month',now() at time zone 'UTC')::date,category_in,outcome_in,1)
+  on conflict (month_start,category,outcome)
+  do update set requests=meter.requests+1;
+$$;
+revoke all on function public.count_tuya_request(text,text) from public, anon, authenticated;
+grant execute on function public.count_tuya_request(text,text) to service_role;

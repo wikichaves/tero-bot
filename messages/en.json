@@ -1122,6 +1122,20 @@
     "powerOutageHint": "We alert you when the breaker for the property goes offline (likely a power cut). We wait the configured debounce minutes before alerting, to avoid notifying on very brief blips."
   },
   "adminTuyaPage": {
+    "meter": {
+      "title": "Tuya requests",
+      "note": "Tero estimate. Excludes other apps and messages. Alerts at 70%, 85% and 95%.",
+      "summary": "{used, number} of {max, number} · {percent}%",
+      "history": "History",
+      "faults": "Faults",
+      "inventory": "Inventory",
+      "status": "Status",
+      "auth": "Authentication",
+      "other": "Other",
+      "excluded": "Quota rejections excluded from total · {n, number}.",
+      "since": "Since {date} UTC.",
+      "unavailable": "Tuya meter unavailable."
+    },
     "quotaTitle": "Tuya IoT Core trial quota exhausted",
     "quotaDescription": "Tero cannot refresh devices. Measurements and alerts may be incomplete. Check IoT Core usage and availability in Tuya.",
     "quotaAction": "Open Tuya platform",

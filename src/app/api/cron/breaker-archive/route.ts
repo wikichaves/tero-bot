@@ -7,7 +7,6 @@ import { requireCronSecret } from "@/lib/util/cron-auth";
 import { logCronSnapshot, type CronSnapshotResult } from "@/lib/util/cron-log";
 import {
   operation,
-  operationTypes,
   uniqueEvents,
   type DeviceLog,
 } from "@/lib/energy/breaker-operations";
@@ -17,6 +16,7 @@ import {
   unpack,
   windowFor,
 } from "@/lib/energy/breaker-block";
+import { archiveQueries } from "@/lib/energy/breaker-queries";
 import { profileFor, type Page } from "@/lib/energy/breaker-report";
 
 export const maxDuration = 60;
@@ -63,7 +63,11 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
           .maybeSingle();
         if (error) throw error;
         const { from, to } = windowFor(now, last?.end_ms);
-        if (from >= to) {
+        const compact =
+          process.env.TUYA_COMPACT_ARCHIVE_IDS?.split(",").some(
+            (id) => id.trim() === device.id,
+          ) ?? false;
+        if (from >= to || (compact && last && to - from < 1200000)) {
           results.push({ ok: true });
           continue;
         }
@@ -71,45 +75,62 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
           "/v1.0/devices/" + encodeURIComponent(device.tuya_device_id);
         const pages: Page[] = [];
         const ops: Transition[] = [];
-        let cursor: string | undefined;
-        do {
-          if (calls >= 22 || Date.now() - now > 49000 || pages.length >= 8)
-            throw Error();
-          if (calls) await wait(1500);
-          calls++;
-          const res: Result = await tuyaFetch<Result>("GET", base + "/logs", {
-            query: {
-              type: operationTypes + ",7",
-              start_time: from,
-              end_time: to - 1,
-              size: 100,
-              ...(cursor ? { start_row_key: cursor } : {}),
-            },
-          });
-          const next: string | null = res.has_next
-            ? res.next_row_key || res.current_row_key || null
-            : null;
-          if (
-            typeof res.has_next !== "boolean" ||
-            (res.has_next && (!next || pages.some((p) => p.next === next)))
-          )
-            throw Error();
-          const rows: Page["rows"] = [];
-          for (const log of res.logs) {
-            if (Number(log.event_id) === 7 && log.code) {
-              rows.push([log.event_time, log.code, String(log.value)]);
-              continue;
+        // One full window each hour retains a baseline of alarm settings.
+        for (const stream of archiveQueries(
+          compact && new Date(from).getUTCMinutes() >= 20,
+        )) {
+          const seen = new Set<string>();
+          let cursor: string | undefined;
+          do {
+            if (calls >= 22 || Date.now() - now > 49000 || pages.length >= 8)
+              throw Error();
+            if (calls) await wait(1500);
+            calls++;
+            const res: Result = await tuyaFetch<Result>("GET", base + "/logs", {
+              query: {
+                ...stream,
+                start_time: from,
+                end_time: to - 1,
+                size: 100,
+                ...(cursor ? { start_row_key: cursor } : {}),
+              },
+            });
+            const next: string | null = res.has_next
+              ? res.next_row_key || res.current_row_key || null
+              : null;
+            if (
+              typeof res.has_next !== "boolean" ||
+              (res.has_next && (!next || seen.has(next)))
+            )
+              throw Error();
+            if (
+              stream.codes &&
+              res.logs.some(
+                (l) =>
+                  Number(l.event_id) !== 7 ||
+                  !l.code ||
+                  !stream.codes!.split(",").includes(l.code),
+              )
+            )
+              throw Error("Unsupported Tuya data filter");
+            if (next) seen.add(next);
+            const rows: Page["rows"] = [];
+            for (const log of res.logs) {
+              if (Number(log.event_id) === 7 && log.code) {
+                rows.push([log.event_time, log.code, String(log.value)]);
+                continue;
+              }
+              const event = operation(log);
+              if (event && event[0] >= from && event[0] < to) ops.push(event);
             }
-            const event = operation(log);
-            if (event && event[0] >= from && event[0] < to) ops.push(event);
-          }
-          pages.push({
-            next,
-            received: Date.now(),
-            rows,
-          });
-          cursor = next ?? undefined;
-        } while (cursor);
+            pages.push({
+              next,
+              received: Date.now(),
+              rows,
+            });
+            cursor = next ?? undefined;
+          } while (cursor);
+        }
         const cached = last?.payload ? unpack(last.payload).profile : null;
         const verified =
           process.env.BREAKER_PHASE_IDS?.split(",").includes(device.id) ??

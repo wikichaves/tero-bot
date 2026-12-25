@@ -1122,6 +1122,20 @@
     "powerOutageHint": "Te avisamos cuando la llave de luz de la propiedad se desconecta (probable corte de energía). Esperamos los minutos de espera configurados antes de avisar, para no notificar por cortes muy breves."
   },
   "adminTuyaPage": {
+    "meter": {
+      "title": "Consultas de Tuya",
+      "note": "Estimación de Tero. No incluye otras aplicaciones ni mensajes. Avisos al 70 %, 85 % y 95 %.",
+      "summary": "{used, number} de {max, number} · {percent}%",
+      "history": "Historial",
+      "faults": "Fallas",
+      "inventory": "Inventario",
+      "status": "Estado",
+      "auth": "Autenticación",
+      "other": "Otras",
+      "excluded": "Rechazadas por cuota y excluidas del total · {n, number}.",
+      "since": "Desde {date} UTC.",
+      "unavailable": "Contador de Tuya no disponible."
+    },
     "quotaTitle": "Tuya agotó la cuota de prueba de IoT Core",
     "quotaDescription": "Tero no puede actualizar los dispositivos. Las mediciones y alertas pueden estar incompletas. Revisá el consumo y la disponibilidad de IoT Core en Tuya.",
     "quotaAction": "Abrir la plataforma de Tuya",

@@ -1,4 +1,7 @@
 import "server-only";
+import { category } from "@/lib/util/tuya-budget";
+import { countRequest } from "@/lib/util/tuya-meter";
+import { isTuyaQuota, quotaMessage } from "@/lib/util/tuya-quota";
 import crypto from "node:crypto";
 
 /**
@@ -94,6 +97,26 @@ type TuyaResponse<T> = {
   t?: number;
 };
 
+// Count the actual HTTP exchange once, including token refreshes. Never log device IDs.
+let exhaustedUntil = 0;
+async function exchange<T>(group: string, url: string, options: RequestInit) {
+  if (Date.now() < exhaustedUntil) throw new Error(quotaMessage);
+  let outcome: "ok" | "error" | "quota" = "error";
+  try {
+    const response = await fetch(url, options);
+    const data = (await response.json()) as TuyaResponse<T>;
+    if (data.success) outcome = "ok";
+    else if (isTuyaQuota(data.msg) || String(data.code) === "28841004") {
+      outcome = "quota";
+      exhaustedUntil = Date.now() + 60000;
+      throw new Error(quotaMessage);
+    }
+    return data;
+  } finally {
+    await countRequest(group, outcome);
+  }
+}
+
 async function fetchAccessToken(): Promise<TokenCache> {
   const { id, secret, baseUrl } = getConfig();
   const t = Date.now().toString();
@@ -103,22 +126,20 @@ async function fetchAccessToken(): Promise<TokenCache> {
   const signStr = id + t + stringToSign;
   const sign = hmac(signStr, secret);
 
-  const res = await fetch(`${baseUrl}${path}?${queryString}`, {
-    method: "GET",
-    headers: {
-      client_id: id,
-      sign,
-      t,
-      sign_method: "HMAC-SHA256",
+  const data = await exchange<{ access_token: string; expire_time: number }>(
+    "auth",
+    `${baseUrl}${path}?${queryString}`,
+    {
+      method: "GET",
+      headers: {
+        client_id: id,
+        sign,
+        t,
+        sign_method: "HMAC-SHA256",
+      },
+      cache: "no-store",
     },
-    cache: "no-store",
-  });
-  const data = (await res.json()) as TuyaResponse<{
-    access_token: string;
-    expire_time: number;
-    refresh_token: string;
-    uid: string;
-  }>;
+  );
   if (!data.success || !data.result) {
     throw new Error(
       `Tuya token request failed: ${data.msg ?? data.code ?? "unknown"}`,
@@ -131,11 +152,15 @@ async function fetchAccessToken(): Promise<TokenCache> {
   };
 }
 
+let refreshing: Promise<TokenCache> | undefined;
 async function getAccessToken(): Promise<string> {
   if (tokenCache && tokenCache.expiresAt > Date.now()) {
     return tokenCache.token;
   }
-  tokenCache = await fetchAccessToken();
+  refreshing ??= fetchAccessToken().finally(() => {
+    refreshing = undefined;
+  });
+  tokenCache = await refreshing;
   return tokenCache.token;
 }
 
@@ -168,14 +193,19 @@ export async function tuyaFetch<T = unknown>(
     .join("&");
   const bodyStr = options.body ? JSON.stringify(options.body) : "";
 
-  const stringToSign = buildStringToSign(method, bodyStr, path, signQueryString);
+  const stringToSign = buildStringToSign(
+    method,
+    bodyStr,
+    path,
+    signQueryString,
+  );
   const signStr = id + accessToken + t + stringToSign;
   const sign = hmac(signStr, secret);
 
   const url = urlQueryString
     ? `${baseUrl}${path}?${urlQueryString}`
     : `${baseUrl}${path}`;
-  const res = await fetch(url, {
+  const data = await exchange<T>(category(path, options.query?.codes), url, {
     method,
     headers: {
       client_id: id,
@@ -188,7 +218,7 @@ export async function tuyaFetch<T = unknown>(
     body: bodyStr || undefined,
     cache: "no-store",
   });
-  const data = (await res.json()) as TuyaResponse<T>;
+
   if (!data.success) {
     throw new Error(
       `Tuya API error (${method} ${path}): ${data.msg ?? data.code ?? "unknown"}`,
