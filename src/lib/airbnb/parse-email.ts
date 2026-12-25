@@ -351,7 +351,7 @@ function normalizeDate(
     if (m) day = m[1];
   }
   if (!day || !monthName) return null;
-  monthName = monthName.replace(/\./g, "").slice(0, 4);
+  monthName = monthName.toLowerCase().replace(/\./g, "").slice(0, 4);
   const monthNum = months[monthName] ?? months[monthName.slice(0, 3)];
   if (!monthNum) return null;
   const year = new Date().getFullYear();
@@ -552,24 +552,7 @@ export function parseAirbnbEmail(input: {
       ? null
       : guestMessageRaw;
 
-  // Date extraction: regex returns either a single capture (whole string) or
-  // two captures (day + month name). normalizeDate handles both.
-  let check_in: string | null = null;
-  let check_out: string | null = null;
-  for (const rx of l.checkIn) {
-    const m = body.match(rx);
-    if (m) {
-      check_in = normalizeDate(m[1] ?? null, m[2] ?? null, locale);
-      if (check_in) break;
-    }
-  }
-  for (const rx of l.checkOut) {
-    const m = body.match(rx);
-    if (m) {
-      check_out = normalizeDate(m[1] ?? null, m[2] ?? null, locale);
-      if (check_out) break;
-    }
-  }
+  const [check_in, check_out] = stayDates(body, locale);
 
   // Check-in / out times. Airbnb shows them under the dates as
   //   "4:00 p. m." (es-AR/UY) or "4:00 PM" (en).
@@ -679,4 +662,49 @@ export function stripHtml(html: string): string {
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+// Plain text can flatten the HTML table into two headers followed by two
+// dates. Read them together before trying the older, interleaved templates.
+const shortDate = /(?:[a-záéíóúñ]{3,9}\.?,?\s+)?(?:\d{1,2}\s+(?:de\s+)?[a-z]{3,10}\.?|[a-z]{3,10}\.?\s+\d{1,2})(?:,?\s+(?:de\s+)?\d{4}\b)?/i;
+const tableDates = new RegExp(
+  String.raw`Check-?in[\s:]+Check-?out[\s:]+(${shortDate.source})\s+(${shortDate.source})`, "i",
+);
+
+function stayDates(body: string, locale: Locale): [string | null, string | null] {
+  const table = body.match(tableDates);
+  function read(field: "checkIn" | "checkOut") {
+    const raw = table?.[field === "checkIn" ? 1 : 2];
+    if (raw) {
+      const year = raw.match(/\b\d{4}$/)?.[0];
+      const dayMonth = raw.replace(/^[a-záéíóúñ]+\.?,\s+(?=[a-z])/i, "");
+      const iso = normalizeDate(dayMonth, null, locale);
+      return { iso, year };
+    }
+    for (const rx of LANDMARKS[locale][field]) {
+      const m = body.match(rx);
+      if (!m) continue;
+      const iso = normalizeDate(m[1], m[2] ?? null, locale);
+      if (!iso) continue;
+      const tail = body.slice((m.index ?? 0) + m[0].length);
+      const year = /^\d{4}-/.test(m[1]) ? iso.slice(0, 4)
+        : tail.match(/^,?\s+(?:de\s+)?(\d{4})\b/i)?.[1];
+      return { iso, year };
+    }
+    return { iso: null, year: undefined };
+  }
+  const start = read("checkIn");
+  const end = read("checkOut");
+  const rollover = start.iso && end.iso && end.iso.slice(5) < start.iso.slice(5)
+    && start.iso.slice(5, 7) === "12" && end.iso.slice(5, 7) === "01" ? 1 : 0;
+  const year = Number(start.year ?? (end.year ? Number(end.year) - rollover : new Date().getFullYear()));
+  function dated(iso: string | null, y: number) {
+    if (!iso) return null;
+    const value = String(y) + iso.slice(4);
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
+  }
+  const arrival = dated(start.iso, year);
+  const departure = dated(end.iso, Number(end.year ?? year + rollover));
+  return arrival && departure && arrival >= departure ? [null, null] : [arrival, departure];
 }
