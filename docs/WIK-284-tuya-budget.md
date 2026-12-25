@@ -31,3 +31,9 @@ NODE_PATH=./node_modules/next/dist/compiled node --conditions=react-server --env
 ```
 
 El verificador compara dos lecturas de los mismos veinte minutos ya cerrados. Puede consumir hasta 16 consultas de historial además de la autenticación. Solo muestra cantidades. Repetir con una ventana que tenga eventos si operations es cero. Un resultado favorable en un equipo no acredita compatibilidad con otros modelos. El script no activa el filtro.
+
+## Validación automática tras agotar cuota
+
+Reaplicar la sección idempotente `Tuya monthly API meter` antes de publicar. Conserva los conteos y agrega la hora de la última respuesta y una tabla privada para la verificación. El proceso consulta Supabase cada diez minutos. Requiere el incidente de cuota de los breakers y una respuesta de historial o fallas exitosa posterior, de los últimos quince minutos, sin rechazo de cuota posterior de esas categorías. Autenticar no alcanza.
+
+Avisa al chat de administración al comenzar y envía un resumen al terminar. Guarda los identificadores de ambos mensajes. Un envío rechazado se vuelve a intentar. Un fallo entre la entrega y el guardado del identificador podría duplicar el aviso. Procesa un equipo por ronda. Si faltan mediciones, eventos o la consulta queda incompleta, admite una segunda ventana después de recorrer los otros equipos. Tope por incidente para seis equipos de 192 consultas de historial, más autenticación. No habilita filtros ni envía comandos. La comparación excluye los dos ajustes periódicos y conserva la multiplicidad de las demás lecturas y eventos normalizados.
