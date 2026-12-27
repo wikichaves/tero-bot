@@ -1,5 +1,5 @@
-import Form from "next/form";
-import { Input } from "@/components/ui/input";
+import { AgendaControls } from "./agenda-controls";
+import { agendaUrl } from "./agenda-url";
 import { agendaSearch } from "./agenda-search";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
@@ -8,7 +8,6 @@ import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   Download,
-  List,
   LogIn,
   CheckCircle2,
   LogOut,
@@ -394,47 +393,17 @@ async function NextStaysCard({
     return matches(event.date, event.property.name, [...guest,
       event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
   });
-  function agendaUrl(kind: string, count?: number, term = query) {
-    const params = new URLSearchParams();
-    if (kind !== "all") params.set("kind", kind);
-    if (term) params.set("q", term);
-    if (count) params.set("movements", String(count));
-    return params.size ? "/dashboard?" + params : "/dashboard";
-  }
   const suffix = filter === "all" ? "" : "kind=" + filter;
-  const allLabel = (await getLocale()) === "es" ? "Todas" : "All";
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>{t("nextStaysTitle")}</CardTitle>
-          <nav aria-label={t("nextStaysTitle")} className="grid w-full grid-cols-3 rounded-xl bg-muted p-1 sm:ml-auto sm:w-auto">
-            {([
-              ["all", List, allLabel],
-              ["check_in", LogIn, t("checkInLabel")],
-              ["check_out", LogOut, t("checkOutLabel")],
-            ] as const).map(([kind, Icon, label]) => (
-              <Link key={kind} href={agendaUrl(kind)} title={label}
-                scroll={false} replace aria-current={filter === kind ? "page" : undefined}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm sm:min-h-0 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
-                <Icon className="size-5 shrink-0 sm:size-4" aria-hidden />
-                <span className="sr-only sm:not-sr-only">{label}</span>
-              </Link>
-            ))}
-          </nav>
+        <AgendaControls query={query} filter={filter}>
           <a href={"/dashboard/agenda.pdf" + (suffix ? "?" + suffix : "")} download
             className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent">
             <Download className="size-4" aria-hidden />
             {t("agendaDownload")}
           </a>
-        </div>
-        <Form action="/dashboard" scroll={false} replace role="search" className="flex items-center gap-2">
-          {filter !== "all" && <input type="hidden" name="kind" value={filter} />}
-          <Input key={query} type="search" name="q" maxLength={100} defaultValue={query}
-            aria-label={t("agendaSearch")} placeholder={t("agendaSearch")} className="min-w-0 sm:max-w-md" />
-          <button type="submit" className="rounded-lg border px-3 py-2 text-sm hover:bg-accent">{t("agendaSubmit")}</button>
-          {query && <Link href={agendaUrl(filter, undefined, "")} scroll={false} replace className="text-sm underline">{t("agendaClear")}</Link>}
-        </Form>
+        </AgendaControls>
       </CardHeader>
       <CardContent>
         {agenda.length === 0 ? (
@@ -452,7 +421,7 @@ async function NextStaysCard({
           </ul>
         )}
         {agenda.length > limit && (
-          <Link href={agendaUrl(filter, limit + PAGE_SIZE)} scroll={false}
+          <Link href={agendaUrl(filter, query, limit + PAGE_SIZE)} scroll={false}
             replace prefetch={false}
             className="mt-4 block border-t pt-4 text-center text-sm font-medium hover:underline">
             {t("showMoreMovements")}

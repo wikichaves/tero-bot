@@ -292,7 +292,7 @@
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
     "agendaDownload": "Descargar próximos 7 días",
     "agendaSearch": "Nombre, apellido, fecha, propiedad o nota",
-    "agendaSubmit": "Buscar",
+    "agendaAll": "Todas",
     "agendaClear": "Limpiar",
     "agendaNoResults": "No encontramos movimientos para esa búsqueda.",
     "agendaHeading": "Llegadas y salidas",
