@@ -401,7 +401,7 @@ export default async function TasksPage({
                 <TableHead className="hidden sm:table-cell">
                   {tTable("due")}
                 </TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="sticky right-0 w-12 bg-card" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -425,7 +425,7 @@ export default async function TasksPage({
                       : undefined;
                   return (
                     <TableRow key={task.id} id={"task-" + task.id}>
-                      <TableCell className="font-medium">
+                      <TableCell className="w-full min-w-40 max-w-0 whitespace-normal [overflow-wrap:anywhere] font-medium">
                         <Link
                           href={`/tasks/${task.id}`}
                           className="flex items-center gap-2 hover:underline"
@@ -520,7 +520,7 @@ export default async function TasksPage({
                           "—"
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="sticky right-0 bg-card">
                         <TaskRowActions
                           task={task}
                           properties={properties}
