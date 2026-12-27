@@ -4,10 +4,11 @@ import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { getActiveCountry, getCountryPropertyIds } from "@/lib/country";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agendaPdfEnd, agendaEvents, formatGuestGroup, shiftDay } from "../agenda";
+import { movementFilter, matchesMovement, agendaPdfEnd, agendaEvents, formatGuestGroup, shiftDay } from "../agenda";
 import { renderAgenda } from "./render";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const filter = movementFilter(new URL(request.url).searchParams.get("kind"));
   const profile = await requireRole(["admin", "gestor"]);
   const allowed = await getAllowedPropertyIds(profile);
   const ids = await getCountryPropertyIds(await getActiveCountry(allowed), allowed);
@@ -27,7 +28,7 @@ export async function GET() {
     admin.from("internal_stay_labels").select("agenda_id,property_id,label,first_night,last_night,check_in_time,check_out_time,notes")
       .in("property_id", ids).gte("last_night", shiftDay(start, -1)).lte("first_night", end).throwOnError(),
   ]);
-  const events = agendaEvents(properties.data, reservations.data, stays.data, start).filter(e => e.date <= end);
+  const events = agendaEvents(properties.data, reservations.data, stays.data, start).filter(e => e.date <= end && matchesMovement(e, filter));
   const rows = await Promise.all(events.map(async event => {
     const arrival = event.dateField === "check_in";
     const base = {
@@ -46,7 +47,7 @@ export async function GET() {
       detail: [await formatGuestGroup(r), r.guest_location].filter(Boolean).join(" · "),
       notes: r.notes?.replace(/^Airbnb reservation: H[A-Z0-9]{6,12}$/, "") };
   }));
-  const bytes = await renderAgenda(rows, { locale, start, end, title: t("agendaHeading"), empty: t("agendaEmpty") });
+  const bytes = await renderAgenda(rows, { locale, start, end, title: filter === "all" ? t("agendaHeading") : t(filter === "check_in" ? "checkInLabel" : "checkOutLabel"), empty: t("agendaEmpty") });
   return new Response(new Uint8Array(bytes), { headers: {
     "Content-Type": "application/pdf",
     "Content-Disposition": `attachment; filename="tero-${start}_${end}.pdf"`,
