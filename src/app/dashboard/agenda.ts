@@ -1,3 +1,4 @@
+import { agendaSearch } from "./agenda-search";
 import { addDays, formatISO, parseISO } from "date-fns";
 import type { Reservation } from "@/lib/types";
 import { getTranslations } from "next-intl/server";
@@ -8,7 +9,12 @@ export function shiftDay(day: string, amount: number) {
   return formatISO(addDays(parseISO(day), amount), { representation: "date" });
 }
 
-export const agendaPdfEnd = (start: string) => shiftDay(start, 6);
+export const PAGE_SIZE = 10;
+
+export function agendaLimit(value: unknown) {
+  const count = typeof value === "string" ? Number(value) : 0;
+  return Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
+}
 
 export function agendaEvents<P extends {id: string; name: string}, R extends Pick<Reservation,
   "property_id" | "check_in" | "check_out" | "check_in_time" | "check_out_time">>(
@@ -94,4 +100,22 @@ export function movementFilter(value: unknown) {
 
 export function matchesMovement(event: { dateField: string }, filter: ReturnType<typeof movementFilter>) {
   return filter === "all" || event.dateField === filter;
+}
+
+type SearchEvent = { date: string; dateField: string; property: { name: string } } & (
+  | { stay: Pick<InternalStay, "label" | "notes"> }
+  | { reservation: Pick<Reservation, "guest_name" | "guest_location" | "notes"> }
+);
+
+export function agendaPredicate(query: string, today: string, filter: ReturnType<typeof movementFilter>) {
+  const matches = agendaSearch(query, today);
+  return (event: SearchEvent) => {
+    if (!matchesMovement(event, filter)) return false;
+    if (!query) return true;
+    const guest = "stay" in event
+      ? [event.stay.label, event.stay.notes, "uso interno internal"]
+      : [event.reservation.guest_name, event.reservation.guest_location, event.reservation.notes];
+    return matches(event.date, event.property.name, [...guest,
+      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
+  };
 }

@@ -1,9 +1,9 @@
 import { AgendaControls } from "./agenda-controls";
 import { agendaUrl } from "./agenda-url";
-import { agendaSearch } from "./agenda-search";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
-import { movementFilter, matchesMovement, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
+import { movementFilter, agendaPredicate, agendaLimit, PAGE_SIZE, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
@@ -55,7 +55,7 @@ type ReservationWithProperty = Reservation & {
 
 type DashboardProperty = { id: string; name: string };
 
-const PAGE_SIZE = 10;
+
 
 type DashTask = Task & {
   property: { name: string } | null;
@@ -107,7 +107,7 @@ export default async function DashboardPage({ searchParams }: {
     .select("*, property:properties(id, name)")
     .neq("status", "cancelled")
     .gte("check_out", todayIso)
-    .order("check_in", { ascending: true });
+    .order("check_in", { ascending: true }).order("id");
   reservationsQuery = reservationsQuery.in("property_id", countryPropertyIds);
 
   let propertiesQuery = supabase
@@ -142,7 +142,7 @@ export default async function DashboardPage({ searchParams }: {
           .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes")
           .in("property_id", countryPropertyIds)
           .gte("last_night", shiftDay(todayIso, -1))
-          .order("first_night")
+          .order("first_night").order("agenda_id")
       : null,
   ]);
 
@@ -152,8 +152,7 @@ export default async function DashboardPage({ searchParams }: {
   const reservations = (data ?? []) as ReservationWithProperty[];
   const properties = (propertiesRes.data ?? []) as DashboardProperty[];
   const { movements, kind, q } = await searchParams;
-  const count = typeof movements === "string" ? Number(movements) : 0;
-  const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
+  const limit = agendaLimit(movements);
 
   return (
     <div className="flex flex-col gap-6">
@@ -383,25 +382,18 @@ async function NextStaysCard({
   filter: ReturnType<typeof movementFilter>;
 }) {
   const t = await getTranslations("dashboard");
-  const matches = agendaSearch(query, today);
-  const agenda = agendaEvents(properties, reservations, stays, today).filter(event => {
-    if (!matchesMovement(event, filter)) return false;
-    if (!query) return true;
-    const guest = "stay" in event
-      ? [event.stay.label, event.stay.notes, "uso interno internal"]
-      : [event.reservation.guest_name, event.reservation.guest_location, event.reservation.notes];
-    return matches(event.date, event.property.name, [...guest,
-      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
-  });
-  const suffix = filter === "all" ? "" : "kind=" + filter;
+  const agenda = agendaEvents(properties, reservations, stays, today)
+    .filter(agendaPredicate(query, today, filter));
+  const pdfUrl = agendaUrl(filter, query, limit, "/dashboard/agenda.pdf");
   return (
     <Card>
       <CardHeader>
         <AgendaControls query={query} filter={filter}>
-          <a href={"/dashboard/agenda.pdf" + (suffix ? "?" + suffix : "")} download
-            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent">
+          <a href={pdfUrl} download
+            className="inline-flex h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
             <Download className="size-4" aria-hidden />
-            {t("agendaDownload")}
+            <span className="sr-only sm:not-sr-only">{t("agendaDownload")}</span>
+            <span aria-hidden className="sm:hidden">PDF</span>
           </a>
         </AgendaControls>
       </CardHeader>
