@@ -54,7 +54,7 @@ type ReservationWithProperty = Reservation & {
 
 type DashboardProperty = { id: string; name: string; thumbnailVersion?: string };
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 type DashTask = Task & {
   property: { name: string } | null;
