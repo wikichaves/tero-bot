@@ -8,6 +8,7 @@ import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   Download,
+  List,
   LogIn,
   CheckCircle2,
   LogOut,
@@ -408,11 +409,16 @@ async function NextStaysCard({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{t("nextStaysTitle")}</CardTitle>
           <nav aria-label={t("nextStaysTitle")} className="grid w-full grid-cols-3 rounded-xl bg-muted p-1 sm:ml-auto sm:w-auto">
-            {(["all", "check_in", "check_out"] as const).map(kind => (
-              <Link key={kind} href={agendaUrl(kind)}
+            {([
+              ["all", List, allLabel],
+              ["check_in", LogIn, t("checkInLabel")],
+              ["check_out", LogOut, t("checkOutLabel")],
+            ] as const).map(([kind, Icon, label]) => (
+              <Link key={kind} href={agendaUrl(kind)} title={label}
                 scroll={false} replace aria-current={filter === kind ? "page" : undefined}
-                className="rounded-lg px-1 py-2 text-center text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
-                {kind === "all" ? allLabel : t(kind === "check_in" ? "checkInLabel" : "checkOutLabel")}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm sm:min-h-0 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
+                <Icon className="size-5 shrink-0 sm:size-4" aria-hidden />
+                <span className="sr-only sm:not-sr-only">{label}</span>
               </Link>
             ))}
           </nav>
