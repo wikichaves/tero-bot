@@ -324,6 +324,7 @@ export async function deleteTask(id: string) {
   const admin = createAdminClient();
   const { error } = await admin.from("tasks").delete().eq("id", id);
   if (error) return { error: error.message };
+  revalidatePath("/dashboard");
   revalidatePath("/tasks");
   revalidatePath("/my-tasks");
   return { ok: true };

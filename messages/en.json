@@ -244,7 +244,8 @@
       "markDone": "Mark done",
       "reopen": "Reopen",
       "start": "Start",
-      "confirmDelete": "Delete this task?"
+      "menu": "Actions for {title}",
+      "confirmDelete": "Delete “{title}”? This cannot be undone."
     },
     "overdue": "Overdue",
     "form": {

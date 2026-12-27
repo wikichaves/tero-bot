@@ -71,7 +71,7 @@ export function TaskRowActions({
   if (!canManage && !canChangeStatus) return null;
 
   function remove() {
-    if (!confirm(tActions("confirmDelete"))) return;
+    if (!confirm(tActions("confirmDelete", { title: task.title }))) return;
     startTransition(async () => {
       const r = await deleteTask(task.id);
       if (r?.error) toast.error(r.error);
@@ -83,6 +83,7 @@ export function TaskRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          aria-label={tActions("menu", { title: task.title })}
           render={<Button variant="ghost" size="icon" disabled={pending} />}
         >
           <MoreHorizontal className="h-4 w-4" />

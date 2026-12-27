@@ -244,7 +244,8 @@
       "markDone": "Marcar hecha",
       "reopen": "Reabrir",
       "start": "Empezar",
-      "confirmDelete": "¿Eliminar esta tarea?"
+      "menu": "Acciones de {title}",
+      "confirmDelete": "¿Eliminar la tarea «{title}»? Esta acción no se puede deshacer."
     },
     "overdue": "Vencida",
     "form": {
