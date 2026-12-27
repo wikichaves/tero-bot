@@ -87,3 +87,11 @@ export async function formatGuestGroup(
   }
   return null;
 }
+
+export function movementFilter(value: unknown) {
+  return value === "check_in" || value === "check_out" ? value : "all";
+}
+
+export function matchesMovement(event: { dateField: string }, filter: ReturnType<typeof movementFilter>) {
+  return filter === "all" || event.dateField === filter;
+}
