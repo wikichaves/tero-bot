@@ -454,7 +454,7 @@ async function NextStaysCard({
         {agenda.length > limit && (
           <Link href={agendaUrl(filter, limit + PAGE_SIZE)} scroll={false}
             replace prefetch={false}
-            className="block border-t pt-4 text-center text-sm font-medium hover:underline">
+            className="mt-4 block border-t pt-4 text-center text-sm font-medium hover:underline">
             {t("showMoreMovements")}
           </Link>
         )}
