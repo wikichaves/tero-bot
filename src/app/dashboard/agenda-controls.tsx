@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { List, LogIn, LogOut, LoaderCircle, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { CardTitle } from "@/components/ui/card";
 import { agendaUrl } from "./agenda-url";
 
 export function AgendaControls({ query, filter, children }: {
@@ -29,15 +28,8 @@ export function AgendaControls({ query, filter, children }: {
 
   const SearchIcon = pending ? LoaderCircle : Search;
   return (
-    <div className="grid min-w-0 gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <CardTitle>{t("nextStaysTitle")}</CardTitle>
-        <div inert={pending || value.trim() !== query} className="shrink-0 inert:opacity-50">
-          {children}
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <form role="search" action="/dashboard" className="relative min-w-0 flex-1"
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <form role="search" action="/dashboard" className="relative col-span-2 min-w-0 lg:col-span-1"
           onSubmit={event => { event.preventDefault(); search(value); }}>
           {filter !== "all" && <input type="hidden" name="kind" value={filter} />}
           <SearchIcon aria-hidden className={`pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground ${pending ? "animate-spin" : ""}`} />
@@ -78,7 +70,9 @@ export function AgendaControls({ query, filter, children }: {
             </Link>
           ))}
         </nav>
-      </div>
+        <div inert={pending || value.trim() !== query} className="shrink-0 inert:opacity-50">
+          {children}
+        </div>
     </div>
   );
 }

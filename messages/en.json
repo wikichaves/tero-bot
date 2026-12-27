@@ -290,7 +290,7 @@
   "dashboard": {
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
-    "agendaDownload": "Download PDF",
+    "agendaDownload": "Download",
     "agendaSearch": "First name, last name, date, property or note",
     "agendaAll": "All",
     "agendaClear": "Clear",

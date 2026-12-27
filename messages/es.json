@@ -290,9 +290,9 @@
   "dashboard": {
     "title": "Lo próximo",
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
-    "agendaDownload": "Descargar PDF",
+    "agendaDownload": "Descargar",
     "agendaSearch": "Nombre, apellido, fecha, propiedad o nota",
-    "agendaAll": "Todas",
+    "agendaAll": "Todo",
     "agendaClear": "Limpiar",
     "agendaNoResults": "No encontramos movimientos para esa búsqueda.",
     "agendaHeading": "Llegadas y salidas",

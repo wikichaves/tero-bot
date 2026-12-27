@@ -50,7 +50,7 @@ export function agendaSearch(query: string, today: string) {
         return " ";
       });
   const terms = words(input).filter(w => !["de","del","el","la"].includes(w));
-  return (date: string, property: string, fields: (string | null | undefined)[]) => {
+  return (date: string, property: string, fields: (string | null | undefined)[], notes?: string | null) => {
     if (!houses.every(n => words(normalize(property)).includes(n))) return false;
     if (!dates.every(d => date.endsWith(d))) return false;
     if (!terms.length) return true;
@@ -59,6 +59,7 @@ export function agendaSearch(query: string, today: string) {
     const calendar = calendars.flatMap(f => f.formatToParts(instant)
       .filter(p => p.type === "month" || p.type === "weekday").map(p => normalize(p.value)));
     const tokens = words(normalize([property, ...fields].join(" ")));
+    const noteWords = words(normalize(notes ?? ""));
     const relativeWords = words(relative ?? "");
     const hasMonth = terms.some(t => t.length >= 3 && calendar.some(m => m.startsWith(t) || closeWord(t,m)));
     return terms.every(term => {
@@ -67,9 +68,40 @@ export function agendaSearch(query: string, today: string) {
         if (term.length === 4) return term === date.slice(0, 4);
         return Number(term) === Number(date.slice(-2)) || (!hasMonth && tokens.includes(term));
       }
+      if (noteWords.some(w => w.includes(term))) return true;
       if (calendarNames.has(term)) return calendar.includes(term) || tokens.includes(term);
       return calendar.some(w => w.startsWith(term) || closeWord(term,w)) ||
         tokens.some(w => w.includes(term) || closeWord(term,w));
     });
   };
+}
+
+export function highlightParts(text: string, query: string, exact = false) {
+  const terms = words(normalize(query)).filter(w => !["de", "del", "el", "la"].includes(w));
+  const parts: { text: string; hit: boolean }[] = [];
+  let start = 0;
+  for (const match of text.matchAll(/[\p{L}\p{M}]+|\d+/gu)) {
+    const token = normalize(match[0]);
+    const spans: [number, number][] = [];
+    for (const term of terms) {
+      if (/^\d/.test(term)) {
+        if (Number(term) === Number(token)) spans.push([0, token.length]);
+        continue;
+      }
+      for (let i = token.indexOf(term); i >= 0; i = token.indexOf(term, i + term.length))
+        spans.push([i, i + term.length]);
+    }
+    if (!exact && !spans.length && terms.some(t => closeWord(t, token)))
+      spans.push([0, token.length]);
+    for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+      const left = Math.max(start, match.index + from);
+      const right = match.index + to;
+      if (right <= left) continue;
+      if (left > start) parts.push({ text: text.slice(start, left), hit: false });
+      parts.push({ text: text.slice(left, right), hit: true });
+      start = right;
+    }
+  }
+  if (start < text.length) parts.push({ text: text.slice(start), hit: false });
+  return parts;
 }

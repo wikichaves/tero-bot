@@ -113,9 +113,10 @@ export function agendaPredicate(query: string, today: string, filter: ReturnType
     if (!matchesMovement(event, filter)) return false;
     if (!query) return true;
     const guest = "stay" in event
-      ? [event.stay.label, event.stay.notes, "uso interno internal"]
-      : [event.reservation.guest_name, event.reservation.guest_location, event.reservation.notes];
+      ? [event.stay.label, "uso interno internal"]
+      : [event.reservation.guest_name, event.reservation.guest_location];
     return matches(event.date, event.property.name, [...guest,
-      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
+      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"],
+      "stay" in event ? event.stay.notes : event.reservation.notes);
   };
 }

@@ -1,3 +1,4 @@
+import { Highlight } from "./agenda-highlight";
 import { AgendaControls } from "./agenda-controls";
 import { agendaUrl } from "./agenda-url";
 
@@ -392,8 +393,7 @@ async function NextStaysCard({
           <a href={pdfUrl} download
             className="inline-flex h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
             <Download className="size-4" aria-hidden />
-            <span className="sr-only sm:not-sr-only">{t("agendaDownload")}</span>
-            <span aria-hidden className="sm:hidden">PDF</span>
+            {t("agendaDownload")}
           </a>
         </AgendaControls>
       </CardHeader>
@@ -405,9 +405,9 @@ async function NextStaysCard({
         ) : (
           <ul className="divide-y">
             {agenda.slice(0, limit).map(event => "stay" in event ? (
-              <InternalMovement key={event.stay.agenda_id + event.dateField} {...event} />
+              <InternalMovement query={query} key={event.stay.agenda_id + event.dateField} {...event} />
             ) : (
-              <ReservationRow key={event.reservation.id + event.dateField} property={event.property}
+              <ReservationRow query={query} key={event.reservation.id + event.dateField} property={event.property}
                 row={event.reservation} dateField={event.dateField} time={event.time} />
             ))}
           </ul>
@@ -424,12 +424,12 @@ async function NextStaysCard({
   );
 }
 
-async function InternalMovement({ property, stay, dateField, time }: {
-  property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
+async function InternalMovement({ query, property, stay, dateField, time }: {
+  query: string; property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
 }) {
   const { data } = await createAdminClient().storage.from("internal-stay-photos")
     .createSignedUrl(`${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
-  return <ReservationRow property={property} dateField={dateField} time={time} row={{
+  return <ReservationRow query={query} property={property} dateField={dateField} time={time} row={{
     internal: true, id: stay.agenda_id, guest_name: stay.label, guest_photo_url: data?.signedUrl,
     guest_location: null, notes: stay.notes, check_in: stay.first_night,
     check_out: shiftDay(stay.last_night, 1),
@@ -442,12 +442,14 @@ type InternalRow = Pick<Reservation, "id" | "guest_name" | "guest_location" | "n
 };
 
 async function ReservationRow({
+  query,
   property,
   time,
   row,
   dateField,
 }: {
   property: DashboardProperty;
+  query: string;
   time: Reservation["check_in_time"] | Reservation["check_out_time"];
   row: ReservationWithProperty | InternalRow;
   dateField: "check_in" | "check_out";
@@ -462,7 +464,7 @@ async function ReservationRow({
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
       <div className="text-sm font-medium tabular-nums">
-        {dateStr}
+        <Highlight query={query} text={dateStr} />
         <AgendaTime internal={internal} key={time} id={row.id} arrival={arrival} time={time} />
       </div>
       <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
@@ -471,7 +473,7 @@ async function ReservationRow({
         <Icon className="size-4" aria-hidden />
         {arrival ? t("checkInLabel") : t("checkOutLabel")}
       </span>
-      <span className="col-span-2 truncate text-sm font-medium lg:col-span-1">{property.name}</span>
+      <span className="col-span-2 truncate text-sm font-medium lg:col-span-1"><Highlight query={query} text={property.name} /></span>
       <div className="flex min-w-0 items-center gap-3">
         {row.guest_photo_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -490,11 +492,11 @@ async function ReservationRow({
           href={internal ? `/reservations?property=${property.id}` : `/dashboard/reservations/${row.id}`}
           className="min-w-0 flex-1 hover:underline"
         >
-          <span className="block truncate text-sm font-medium">{row.guest_name ?? "—"}</span>
+          <span className="block truncate text-sm font-medium"><Highlight query={query} text={row.guest_name ?? "—"} /></span>
           {row.guest_location && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5" aria-hidden />
-              {row.guest_location}
+              <Highlight query={query} text={row.guest_location} />
             </div>
           )}
           {groupStr && (
@@ -508,7 +510,7 @@ async function ReservationRow({
       <div className="w-9 lg:order-last">
         {!internal && <ReservationRowActions reservation={row} />}
       </div>
-      <AgendaNote internal={internal} id={row.id} notes={row.notes} />
+      <AgendaNote query={query} internal={internal} id={row.id} notes={row.notes} />
     </li>
   );
 }
