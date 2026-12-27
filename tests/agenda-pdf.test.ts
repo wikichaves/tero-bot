@@ -2,20 +2,23 @@ import { formatAgendaTime } from "../src/app/dashboard/agenda-time-format";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { agendaEvents, agendaPdfEnd } from "../src/app/dashboard/agenda";
+import { agendaEvents, agendaLimit, agendaPredicate } from "../src/app/dashboard/agenda";
 import { renderAgenda } from "../src/app/dashboard/agenda.pdf/render";
 
 const options = { locale: "es", start: "2026-12-30", end: "2027-01-05", title: "Agenda", empty: "Sin movimientos" };
 
-test("seven calendar days include internal departures and all matching rows across years", () => {
+test("agenda export follows visible rows, dates and filters across years", () => {
   const times = { property_id: "p", check_in_time: "16:00", check_out_time: "10:00" };
   const booking = { ...times, check_in: options.end, check_out: "2027-01-06" };
   const events = agendaEvents([{ id: "p", name: "Casa" }], [
     ...Array(6).fill(booking), { ...booking, property_id: "other" },
   ], [{ ...times, agenda_id: "a", first_night: "2026-12-29", last_night: "2027-01-04", label: "Test", notes: null }], options.start)
-    .filter(e => e.date <= agendaPdfEnd(options.start));
-  assert.equal(agendaPdfEnd(options.start), options.end);
-  assert.equal(events.length, 7);
+    .filter(agendaPredicate("", options.start, "all"));
+  assert.equal(events.length, 13);
+  assert.equal(events.slice(0, agendaLimit(null)).length, 10);
+  assert.equal(events.slice(0, agendaLimit("20")).length, 13);
+  assert.equal(events.filter(agendaPredicate("6 enero", options.start, "check_out")).length, 6);
+  assert.equal(events.filter(agendaPredicate("Test", options.start, "check_out")).length, 1);
   assert.equal(events[0].dateField, "check_out");
   assert.equal(events[0].date, options.end);
 });

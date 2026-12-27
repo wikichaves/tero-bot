@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { Highlight } from "./agenda-highlight";
 import { StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveAgendaNote } from "./actions";
 
-export function AgendaNote({ internal = false, id, notes }: { internal?: boolean; id: string; notes: string | null }) {
+export function AgendaNote({ query, internal = false, id, notes }: { query: string; internal?: boolean; id: string; notes: string | null }) {
   const t = useTranslations("dashboard");
   const [edit, setEdit] = useState<{ previous: string | null } | null>(null);
   const [pending, start] = useTransition();
@@ -38,7 +39,7 @@ export function AgendaNote({ internal = false, id, notes }: { internal?: boolean
         <button type="button" onClick={() => setEdit({ previous: notes })}
           className="flex max-w-full items-start gap-2 text-left text-xs text-muted-foreground hover:text-foreground">
           <StickyNote className="size-4 shrink-0" aria-hidden />
-          <span className="line-clamp-3 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{internal ? [internalT("internal"), text].filter(Boolean).join(" · ") : text || t("addNote")}</span>
+          <span className="line-clamp-3 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><Highlight query={query} exact text={internal ? [internalT("internal"), text].filter(Boolean).join(" · ") : text || t("addNote")} /></span>
         </button>
       )}
     </div>

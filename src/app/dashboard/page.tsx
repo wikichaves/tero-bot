@@ -1,14 +1,14 @@
-import Form from "next/form";
-import { Input } from "@/components/ui/input";
-import { agendaSearch } from "./agenda-search";
+import { Highlight } from "./agenda-highlight";
+import { AgendaControls } from "./agenda-controls";
+import { agendaUrl } from "./agenda-url";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
-import { movementFilter, matchesMovement, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
+import { movementFilter, agendaPredicate, agendaLimit, PAGE_SIZE, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   Download,
-  List,
   LogIn,
   CheckCircle2,
   LogOut,
@@ -56,7 +56,7 @@ type ReservationWithProperty = Reservation & {
 
 type DashboardProperty = { id: string; name: string };
 
-const PAGE_SIZE = 10;
+
 
 type DashTask = Task & {
   property: { name: string } | null;
@@ -108,7 +108,7 @@ export default async function DashboardPage({ searchParams }: {
     .select("*, property:properties(id, name)")
     .neq("status", "cancelled")
     .gte("check_out", todayIso)
-    .order("check_in", { ascending: true });
+    .order("check_in", { ascending: true }).order("id");
   reservationsQuery = reservationsQuery.in("property_id", countryPropertyIds);
 
   let propertiesQuery = supabase
@@ -143,7 +143,7 @@ export default async function DashboardPage({ searchParams }: {
           .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes")
           .in("property_id", countryPropertyIds)
           .gte("last_night", shiftDay(todayIso, -1))
-          .order("first_night")
+          .order("first_night").order("agenda_id")
       : null,
   ]);
 
@@ -153,8 +153,7 @@ export default async function DashboardPage({ searchParams }: {
   const reservations = (data ?? []) as ReservationWithProperty[];
   const properties = (propertiesRes.data ?? []) as DashboardProperty[];
   const { movements, kind, q } = await searchParams;
-  const count = typeof movements === "string" ? Number(movements) : 0;
-  const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
+  const limit = agendaLimit(movements);
 
   return (
     <div className="flex flex-col gap-6">
@@ -384,57 +383,19 @@ async function NextStaysCard({
   filter: ReturnType<typeof movementFilter>;
 }) {
   const t = await getTranslations("dashboard");
-  const matches = agendaSearch(query, today);
-  const agenda = agendaEvents(properties, reservations, stays, today).filter(event => {
-    if (!matchesMovement(event, filter)) return false;
-    if (!query) return true;
-    const guest = "stay" in event
-      ? [event.stay.label, event.stay.notes, "uso interno internal"]
-      : [event.reservation.guest_name, event.reservation.guest_location, event.reservation.notes];
-    return matches(event.date, event.property.name, [...guest,
-      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
-  });
-  function agendaUrl(kind: string, count?: number, term = query) {
-    const params = new URLSearchParams();
-    if (kind !== "all") params.set("kind", kind);
-    if (term) params.set("q", term);
-    if (count) params.set("movements", String(count));
-    return params.size ? "/dashboard?" + params : "/dashboard";
-  }
-  const suffix = filter === "all" ? "" : "kind=" + filter;
-  const allLabel = (await getLocale()) === "es" ? "Todas" : "All";
+  const agenda = agendaEvents(properties, reservations, stays, today)
+    .filter(agendaPredicate(query, today, filter));
+  const pdfUrl = agendaUrl(filter, query, limit, "/dashboard/agenda.pdf");
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>{t("nextStaysTitle")}</CardTitle>
-          <nav aria-label={t("nextStaysTitle")} className="grid w-full grid-cols-3 rounded-xl bg-muted p-1 sm:ml-auto sm:w-auto">
-            {([
-              ["all", List, allLabel],
-              ["check_in", LogIn, t("checkInLabel")],
-              ["check_out", LogOut, t("checkOutLabel")],
-            ] as const).map(([kind, Icon, label]) => (
-              <Link key={kind} href={agendaUrl(kind)} title={label}
-                scroll={false} replace aria-current={filter === kind ? "page" : undefined}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm sm:min-h-0 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
-                <Icon className="size-5 shrink-0 sm:size-4" aria-hidden />
-                <span className="sr-only sm:not-sr-only">{label}</span>
-              </Link>
-            ))}
-          </nav>
-          <a href={"/dashboard/agenda.pdf" + (suffix ? "?" + suffix : "")} download
-            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent">
+        <AgendaControls query={query} filter={filter}>
+          <a href={pdfUrl} download
+            className="inline-flex h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
             <Download className="size-4" aria-hidden />
             {t("agendaDownload")}
           </a>
-        </div>
-        <Form action="/dashboard" scroll={false} replace role="search" className="flex items-center gap-2">
-          {filter !== "all" && <input type="hidden" name="kind" value={filter} />}
-          <Input key={query} type="search" name="q" maxLength={100} defaultValue={query}
-            aria-label={t("agendaSearch")} placeholder={t("agendaSearch")} className="min-w-0 sm:max-w-md" />
-          <button type="submit" className="rounded-lg border px-3 py-2 text-sm hover:bg-accent">{t("agendaSubmit")}</button>
-          {query && <Link href={agendaUrl(filter, undefined, "")} scroll={false} replace className="text-sm underline">{t("agendaClear")}</Link>}
-        </Form>
+        </AgendaControls>
       </CardHeader>
       <CardContent>
         {agenda.length === 0 ? (
@@ -444,15 +405,15 @@ async function NextStaysCard({
         ) : (
           <ul className="divide-y">
             {agenda.slice(0, limit).map(event => "stay" in event ? (
-              <InternalMovement key={event.stay.agenda_id + event.dateField} {...event} />
+              <InternalMovement query={query} key={event.stay.agenda_id + event.dateField} {...event} />
             ) : (
-              <ReservationRow key={event.reservation.id + event.dateField} property={event.property}
+              <ReservationRow query={query} key={event.reservation.id + event.dateField} property={event.property}
                 row={event.reservation} dateField={event.dateField} time={event.time} />
             ))}
           </ul>
         )}
         {agenda.length > limit && (
-          <Link href={agendaUrl(filter, limit + PAGE_SIZE)} scroll={false}
+          <Link href={agendaUrl(filter, query, limit + PAGE_SIZE)} scroll={false}
             replace prefetch={false}
             className="mt-4 block border-t pt-4 text-center text-sm font-medium hover:underline">
             {t("showMoreMovements")}
@@ -463,12 +424,12 @@ async function NextStaysCard({
   );
 }
 
-async function InternalMovement({ property, stay, dateField, time }: {
-  property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
+async function InternalMovement({ query, property, stay, dateField, time }: {
+  query: string; property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
 }) {
   const { data } = await createAdminClient().storage.from("internal-stay-photos")
     .createSignedUrl(`${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
-  return <ReservationRow property={property} dateField={dateField} time={time} row={{
+  return <ReservationRow query={query} property={property} dateField={dateField} time={time} row={{
     internal: true, id: stay.agenda_id, guest_name: stay.label, guest_photo_url: data?.signedUrl,
     guest_location: null, notes: stay.notes, check_in: stay.first_night,
     check_out: shiftDay(stay.last_night, 1),
@@ -481,12 +442,14 @@ type InternalRow = Pick<Reservation, "id" | "guest_name" | "guest_location" | "n
 };
 
 async function ReservationRow({
+  query,
   property,
   time,
   row,
   dateField,
 }: {
   property: DashboardProperty;
+  query: string;
   time: Reservation["check_in_time"] | Reservation["check_out_time"];
   row: ReservationWithProperty | InternalRow;
   dateField: "check_in" | "check_out";
@@ -501,7 +464,7 @@ async function ReservationRow({
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
       <div className="text-sm font-medium tabular-nums">
-        {dateStr}
+        <Highlight query={query} text={dateStr} />
         <AgendaTime internal={internal} key={time} id={row.id} arrival={arrival} time={time} />
       </div>
       <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${arrival
@@ -510,7 +473,7 @@ async function ReservationRow({
         <Icon className="size-4" aria-hidden />
         {arrival ? t("checkInLabel") : t("checkOutLabel")}
       </span>
-      <span className="col-span-2 truncate text-sm font-medium lg:col-span-1">{property.name}</span>
+      <span className="col-span-2 truncate text-sm font-medium lg:col-span-1"><Highlight query={query} text={property.name} /></span>
       <div className="flex min-w-0 items-center gap-3">
         {row.guest_photo_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -529,11 +492,11 @@ async function ReservationRow({
           href={internal ? `/reservations?property=${property.id}` : `/dashboard/reservations/${row.id}`}
           className="min-w-0 flex-1 hover:underline"
         >
-          <span className="block truncate text-sm font-medium">{row.guest_name ?? "—"}</span>
+          <span className="block truncate text-sm font-medium"><Highlight query={query} text={row.guest_name ?? "—"} /></span>
           {row.guest_location && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5" aria-hidden />
-              {row.guest_location}
+              <Highlight query={query} text={row.guest_location} />
             </div>
           )}
           {groupStr && (
@@ -547,7 +510,7 @@ async function ReservationRow({
       <div className="w-9 lg:order-last">
         {!internal && <ReservationRowActions reservation={row} />}
       </div>
-      <AgendaNote internal={internal} id={row.id} notes={row.notes} />
+      <AgendaNote query={query} internal={internal} id={row.id} notes={row.notes} />
     </li>
   );
 }
