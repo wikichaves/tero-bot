@@ -290,7 +290,11 @@
   "dashboard": {
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
-    "agendaDownload": "Download PDF · 7 days",
+    "agendaDownload": "Download next 7 days",
+    "agendaSearch": "First name, last name, date, property or note",
+    "agendaSubmit": "Search",
+    "agendaClear": "Clear",
+    "agendaNoResults": "No movements match your search.",
     "agendaHeading": "Arrivals and departures",
     "agendaEmpty": "No movements in these seven days.",
     "nextStaysTitle": "Upcoming arrivals and departures",

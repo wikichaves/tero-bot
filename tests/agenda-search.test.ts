@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { agendaSearch } from "../src/app/dashboard/agenda-search";
+
+const matches = (q: string) => agendaSearch(q, "2026-12-31")("2027-01-02", "Casa 4", ["José Fernández", "Camas separadas", "entrada checkin"]);
+
+test("agenda accepts combined terms, accents, reordered names and typos", () => {
+  for (const q of ["FERNANDEZ jose", "Jsoe", "Fernandes", "casa 4 camas", "jose sabado", "check-in 2/1"]) assert.ok(matches(q), q);
+  for (const q of ["Casa 2", "4 de enero", "Casa 3", "domingo", "Juan", "2026", "checkout"]) assert.ok(!matches(q), q);
+});
+
+test("agenda dates use the movement day across year boundaries", () => {
+  for (const q of ["02/01/27", "2-1-2027", "2027-01-02", "2.1", "2 de enero", "sab 2 ene", "pasado mañana", "Saturday", "sbaado"]) assert.ok(matches(q), q);
+  for (const q of ["mañana", "hoy", "02/01/26", "1/2", "12/1"]) assert.ok(!matches(q), q);
+});
+
+test("similar calendar months remain distinct", () => {
+  assert.ok(!agendaSearch("junio", "2027-01-01")("2027-07-01", "Casa", []));
+});

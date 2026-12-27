@@ -1,3 +1,6 @@
+import Form from "next/form";
+import { Input } from "@/components/ui/input";
+import { agendaSearch } from "./agenda-search";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
@@ -62,7 +65,7 @@ type DashTask = Task & {
 };
 
 export default async function DashboardPage({ searchParams }: {
-  searchParams: Promise<{ kind?: string | string[]; movements?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; kind?: string | string[]; movements?: string | string[] }>;
 }) {
   // Scope por property (WIK-94): admin ve todo, gestor/mantenimiento
   // solo sus properties asignadas. Si gestor sin properties, queries
@@ -154,7 +157,7 @@ export default async function DashboardPage({ searchParams }: {
     ...property,
     thumbnailVersion: versions.get(property.id),
   }));
-  const { movements, kind } = await searchParams;
+  const { movements, kind, q } = await searchParams;
   const count = typeof movements === "string" ? Number(movements) : 0;
   const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
 
@@ -179,7 +182,7 @@ export default async function DashboardPage({ searchParams }: {
       <NextStaysCard
         stays={internal?.data ?? []}
         properties={properties}
-        reservations={reservations} today={todayIso} limit={limit} filter={movementFilter(kind)}
+        reservations={reservations} today={todayIso} limit={limit} query={typeof q === "string" ? q.trim().slice(0, 100) : ""} filter={movementFilter(kind)}
       />
 
       {/* WIK-117: cards de Ambientes + Energía con resumen y link.
@@ -374,6 +377,7 @@ async function NextStaysCard({
   reservations,
   today,
   limit,
+  query,
   filter,
 }: {
   stays: InternalStay[];
@@ -381,10 +385,27 @@ async function NextStaysCard({
   reservations: ReservationWithProperty[];
   today: string;
   limit: number;
+  query: string;
   filter: ReturnType<typeof movementFilter>;
 }) {
   const t = await getTranslations("dashboard");
-  const agenda = agendaEvents(properties, reservations, stays, today).filter(event => matchesMovement(event, filter));
+  const matches = agendaSearch(query, today);
+  const agenda = agendaEvents(properties, reservations, stays, today).filter(event => {
+    if (!matchesMovement(event, filter)) return false;
+    if (!query) return true;
+    const guest = "stay" in event
+      ? [event.stay.label, event.stay.notes, "uso interno internal"]
+      : [event.reservation.guest_name, event.reservation.guest_location, event.reservation.notes];
+    return matches(event.date, event.property.name, [...guest,
+      event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"]);
+  });
+  function agendaUrl(kind: string, count?: number, term = query) {
+    const params = new URLSearchParams();
+    if (kind !== "all") params.set("kind", kind);
+    if (term) params.set("q", term);
+    if (count) params.set("movements", String(count));
+    return params.size ? "/dashboard?" + params : "/dashboard";
+  }
   const suffix = filter === "all" ? "" : "kind=" + filter;
   const allLabel = (await getLocale()) === "es" ? "Todas" : "All";
   return (
@@ -394,7 +415,7 @@ async function NextStaysCard({
           <CardTitle>{t("nextStaysTitle")}</CardTitle>
           <nav aria-label={t("nextStaysTitle")} className="grid w-full grid-cols-3 rounded-xl bg-muted p-1 sm:ml-auto sm:w-auto">
             {(["all", "check_in", "check_out"] as const).map(kind => (
-              <Link key={kind} href={kind === "all" ? "/dashboard" : "/dashboard?kind=" + kind}
+              <Link key={kind} href={agendaUrl(kind)}
                 scroll={false} replace aria-current={filter === kind ? "page" : undefined}
                 className="rounded-lg px-1 py-2 text-center text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
                 {kind === "all" ? allLabel : t(kind === "check_in" ? "checkInLabel" : "checkOutLabel")}
@@ -407,12 +428,18 @@ async function NextStaysCard({
             {t("agendaDownload")}
           </a>
         </div>
-        <CardDescription>{t("nextStaysDescription")}</CardDescription>
+        <Form action="/dashboard" scroll={false} replace role="search" className="flex items-center gap-2">
+          {filter !== "all" && <input type="hidden" name="kind" value={filter} />}
+          <Input key={query} type="search" name="q" maxLength={100} defaultValue={query}
+            aria-label={t("agendaSearch")} placeholder={t("agendaSearch")} className="min-w-0 sm:max-w-md" />
+          <button type="submit" className="rounded-lg border px-3 py-2 text-sm hover:bg-accent">{t("agendaSubmit")}</button>
+          {query && <Link href={agendaUrl(filter, undefined, "")} scroll={false} replace className="text-sm underline">{t("agendaClear")}</Link>}
+        </Form>
       </CardHeader>
       <CardContent>
         {agenda.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t("noUpcomingStays")}
+            {t(query ? "agendaNoResults" : "noUpcomingStays")}
           </p>
         ) : (
           <ul className="divide-y">
@@ -425,7 +452,7 @@ async function NextStaysCard({
           </ul>
         )}
         {agenda.length > limit && (
-          <Link href={`/dashboard?movements=${limit + PAGE_SIZE}${suffix ? "&" + suffix : ""}`} scroll={false}
+          <Link href={agendaUrl(filter, limit + PAGE_SIZE)} scroll={false}
             replace prefetch={false}
             className="block border-t pt-4 text-center text-sm font-medium hover:underline">
             {t("showMoreMovements")}
