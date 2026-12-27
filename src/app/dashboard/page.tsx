@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
-import { agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
+import { movementFilter, matchesMovement, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
 import { parseISO } from "date-fns";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
@@ -62,7 +62,7 @@ type DashTask = Task & {
 };
 
 export default async function DashboardPage({ searchParams }: {
-  searchParams: Promise<{ movements?: string | string[] }>;
+  searchParams: Promise<{ kind?: string | string[]; movements?: string | string[] }>;
 }) {
   // Scope por property (WIK-94): admin ve todo, gestor/mantenimiento
   // solo sus properties asignadas. Si gestor sin properties, queries
@@ -154,7 +154,7 @@ export default async function DashboardPage({ searchParams }: {
     ...property,
     thumbnailVersion: versions.get(property.id),
   }));
-  const { movements } = await searchParams;
+  const { movements, kind } = await searchParams;
   const count = typeof movements === "string" ? Number(movements) : 0;
   const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
 
@@ -179,7 +179,7 @@ export default async function DashboardPage({ searchParams }: {
       <NextStaysCard
         stays={internal?.data ?? []}
         properties={properties}
-        reservations={reservations} today={todayIso} limit={limit}
+        reservations={reservations} today={todayIso} limit={limit} filter={movementFilter(kind)}
       />
 
       {/* WIK-117: cards de Ambientes + Energía con resumen y link.
@@ -374,21 +374,34 @@ async function NextStaysCard({
   reservations,
   today,
   limit,
+  filter,
 }: {
   stays: InternalStay[];
   properties: DashboardProperty[];
   reservations: ReservationWithProperty[];
   today: string;
   limit: number;
+  filter: ReturnType<typeof movementFilter>;
 }) {
   const t = await getTranslations("dashboard");
-  const agenda = agendaEvents(properties, reservations, stays, today);
+  const agenda = agendaEvents(properties, reservations, stays, today).filter(event => matchesMovement(event, filter));
+  const suffix = filter === "all" ? "" : "kind=" + filter;
+  const allLabel = (await getLocale()) === "es" ? "Todas" : "All";
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{t("nextStaysTitle")}</CardTitle>
-          <a href="/dashboard/agenda.pdf" download
+          <nav aria-label={t("nextStaysTitle")} className="grid w-full grid-cols-3 rounded-xl bg-muted p-1 sm:ml-auto sm:w-auto">
+            {(["all", "check_in", "check_out"] as const).map(kind => (
+              <Link key={kind} href={kind === "all" ? "/dashboard" : "/dashboard?kind=" + kind}
+                scroll={false} replace aria-current={filter === kind ? "page" : undefined}
+                className="rounded-lg px-1 py-2 text-center text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3">
+                {kind === "all" ? allLabel : t(kind === "check_in" ? "checkInLabel" : "checkOutLabel")}
+              </Link>
+            ))}
+          </nav>
+          <a href={"/dashboard/agenda.pdf" + (suffix ? "?" + suffix : "")} download
             className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent">
             <Download className="size-4" aria-hidden />
             {t("agendaDownload")}
@@ -412,7 +425,7 @@ async function NextStaysCard({
           </ul>
         )}
         {agenda.length > limit && (
-          <Link href={`/dashboard?movements=${limit + PAGE_SIZE}`} scroll={false}
+          <Link href={`/dashboard?movements=${limit + PAGE_SIZE}${suffix ? "&" + suffix : ""}`} scroll={false}
             replace prefetch={false}
             className="block border-t pt-4 text-center text-sm font-medium hover:underline">
             {t("showMoreMovements")}
