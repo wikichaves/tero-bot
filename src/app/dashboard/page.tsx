@@ -2,7 +2,6 @@ import Form from "next/form";
 import { Input } from "@/components/ui/input";
 import { agendaSearch } from "./agenda-search";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getThumbnailVersions } from "@/lib/properties/thumbnail-versions";
 import Link from "next/link";
 import { movementFilter, matchesMovement, agendaEvents, shiftDay, formatGuestGroup, type InternalStay } from "./agenda";
 import { parseISO } from "date-fns";
@@ -26,7 +25,6 @@ import {
   formatLongDate,
   formatShortDate,
 } from "@/lib/i18n/date";
-import { PropertyThumb } from "@/components/property-thumb";
 import {
   Card,
   CardContent,
@@ -55,7 +53,7 @@ type ReservationWithProperty = Reservation & {
   property: { id: string; name: string } | null;
 };
 
-type DashboardProperty = { id: string; name: string; thumbnailVersion?: string };
+type DashboardProperty = { id: string; name: string };
 
 const PAGE_SIZE = 10;
 
@@ -135,11 +133,10 @@ export default async function DashboardPage({ searchParams }: {
   // del dashboard. Las tareas siguen accesibles desde /tasks.
 
   const internalT = await getTranslations("reservationsPage");
-  const [reservationsRes, propertiesRes, tasksRes, versions, internal] = await Promise.all([
+  const [reservationsRes, propertiesRes, tasksRes, internal] = await Promise.all([
     reservationsQuery,
     propertiesQuery,
     tasksQuery,
-    getThumbnailVersions(),
     (profile.role === "admin" || profile.role === "gestor") && countryPropertyIds.length
       ? createAdminClient().from("internal_stay_labels")
           .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes")
@@ -153,10 +150,7 @@ export default async function DashboardPage({ searchParams }: {
   const tasks = (tasksRes.data ?? []) as DashTask[];
 
   const reservations = (data ?? []) as ReservationWithProperty[];
-  const properties = ((propertiesRes.data ?? []) as DashboardProperty[]).map((property) => ({
-    ...property,
-    thumbnailVersion: versions.get(property.id),
-  }));
+  const properties = (propertiesRes.data ?? []) as DashboardProperty[];
   const { movements, kind, q } = await searchParams;
   const count = typeof movements === "string" ? Number(movements) : 0;
   const limit = Number.isSafeInteger(count) && count > 0 ? count : PAGE_SIZE;
@@ -510,15 +504,7 @@ async function ReservationRow({
         <Icon className="size-4" aria-hidden />
         {arrival ? t("checkInLabel") : t("checkOutLabel")}
       </span>
-      <div className="col-span-2 flex min-w-0 items-center gap-2 text-sm font-medium lg:col-span-1">
-        <PropertyThumb
-          propertyId={property.id}
-          cacheBuster={property.thumbnailVersion}
-          size="xs"
-          alt=""
-        />
-        <span className="truncate">{property.name}</span>
-      </div>
+      <span className="col-span-2 truncate text-sm font-medium lg:col-span-1">{property.name}</span>
       <div className="flex min-w-0 items-center gap-3">
         {row.guest_photo_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
