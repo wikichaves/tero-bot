@@ -17,7 +17,7 @@ test("internal group applies only to its occupied nights, including the last nig
   const cells = occupancyRuns(days,[block],new Map(),[group]);
   assert.deepEqual(cells.map(c => c?.label),["Familia","Familia","Familia",undefined,undefined]);
   assert.equal(cells[0]?.span, 3);
-  assert.equal(cells[0]?.groupPhoto, "family.jpg");
+  assert.equal(cells[0]?.group?.photo, "family.jpg");
   assert.equal(occupancyRuns(days,[block],new Map(),[])[1]?.label,"");
 });
 

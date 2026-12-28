@@ -1770,6 +1770,7 @@
     "historyHelp": "Incluye todo el historial guardado. Airbnb actualiza fechas por calendario y datos por correo; las reservas antiguas que ya no están en el calendario requieren sus correos o una carga manual.",
     "notRental": "Esta propiedad no está habilitada para alquiler."
   },
+    "stayInfo": {"internal": "Uso interno", "people": "Huéspedes", "unknown": "Sin informar", "notes": "Notas", "empty": "Sin notas"},
   "availability": {
     "search": "Buscar estadía",
     "compare": "Comparador",

@@ -1,3 +1,4 @@
+import { localDay } from "./comparison-data";
 import { AvailabilityLegend, occupiedColors } from "./legend";
 import { AvailabilityHeader } from "./header";
 
@@ -14,7 +15,8 @@ import { AvailabilityFilters, MonthNavigation } from "./filters";
 export const dynamic = "force-dynamic";
 export default async function AvailabilityPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const [params,t,locale]=await Promise.all([searchParams,getTranslations("availability"),getLocale()]);
-  const defaultMonth = "2026-12";
+  const today = localDay(new Date());
+  const defaultMonth = today.slice(0, 7);
   let month=typeof params.month==="string"?params.month:defaultMonth;
   try { monthDays(month); } catch { month=defaultMonth; }
   const count = typeof params.months === "string" && /^(?:1|3|6|9|12)$/.test(params.months) ? Number(params.months) : 3;
@@ -41,7 +43,7 @@ export default async function AvailabilityPage({searchParams}:{searchParams:Prom
     <AvailabilityFilters month={month} selected={selected} count={count} view={compare ? "compare" : "calendar"} />
     </div>
     {!properties.length && <p className="rounded-xl border p-6">{t("noAccess")}</p>}
-    {compare && properties.length > 0 && <AvailabilityComparison calendars={calendars} properties={properties} month={month} arrival="" departure="" />}
+    {compare && properties.length > 0 && <AvailabilityComparison today={today} focusToday={month === defaultMonth} calendars={calendars} properties={properties} month={month} arrival="" departure="" />}
     {!compare && calendars.map(({days,busy,rates},index)=><div key={months[index]} className="space-y-4">
     <h2 className="text-2xl capitalize">{new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(`${months[index]}-01T00:00:00Z`))}</h2>
     {visible.map(p => {

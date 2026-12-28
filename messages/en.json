@@ -1770,6 +1770,7 @@
     "historyHelp": "Includes all saved history. Airbnb updates dates through calendars and details through emails; older bookings no longer in its calendar require their emails or manual entry.",
     "notRental": "This property is not enabled for rentals."
   },
+    "stayInfo": {"internal": "Internal stay", "people": "Guests", "unknown": "Not provided", "notes": "Notes", "empty": "No notes"},
   "availability": {
     "search": "Find a stay",
     "compare": "Comparison",
