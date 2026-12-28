@@ -1,3 +1,6 @@
+import type { GuestDetails } from "./comparison-data";
+import { StayDialog } from "./stay-dialog";
+import { ComparisonScroll } from "./comparison-scroll";
 import { AvailabilityLegend, occupiedColors } from "./legend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { occupancyRuns, type StayLabel } from "./occupancy";
@@ -10,11 +13,13 @@ import { overlaps } from "@/lib/availability/core";
 import { staySummary } from "./stay";
 
 type Calendar = Awaited<ReturnType<typeof loadAvailability>>;
-export async function AvailabilityComparison({ calendars, properties, month, arrival, departure }: {
+export async function AvailabilityComparison({ today, focusToday, calendars, properties, month, arrival, departure }: {
+  today: string; focusToday: boolean;
   calendars: Calendar[]; properties: Calendar["properties"]; month: string; arrival: string; departure: string;
 }) {
   const [t, locale] = await Promise.all([getTranslations("availability"), getLocale()]);
   const days = calendars.flatMap(c => c.days).filter(day => !arrival || !departure || (day >= arrival && day < departure));
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const monthLabel = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
   const monthBoundary = (day: string) => day !== days[0] && day.endsWith("-01");
   const busy = calendars.flatMap(c => c.busy);
@@ -25,18 +30,20 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
   const availableSummaries = summaries.filter(({ summary }) => !summary || summary.status === "available");
   const visibleProperties = availableSummaries.map(({ p }) => p);
   const names = new Map<string, string>();
+  const details = new Map<string, GuestDetails>();
   const photos = new Map<string, string>();
   let labels: StayLabel[] = [];
   if (calendars[0].viewer.canSeeNames && days.length && visibleProperties.length) {
     const db = createAdminClient();
     const ids = visibleProperties.map(p => p.id);
     const [guests, groups] = await Promise.all([
-      db.from("reservations").select("id,guest_name,guest_photo_url").in("property_id", ids)
+      db.from("reservations").select("id,guest_name,guest_photo_url,guest_count,guest_adults,guest_children,guest_infants,notes,check_in_time,check_out_time").in("property_id", ids)
         .neq("status","cancelled").lte("check_in", days.at(-1)!).gt("check_out", days[0]),
-      db.from("internal_stay_labels").select("property_id,first_night,last_night,label")
+      db.from("internal_stay_labels").select("property_id,first_night,last_night,label,notes,check_in_time,check_out_time")
         .in("property_id", ids).lte("first_night", days.at(-1)!).gte("last_night", days[0]),
     ]);
     for (const guest of guests.data ?? []) {
+      details.set(guest.id, guest);
       if (guest.guest_name) names.set(guest.id, guest.guest_name);
       if (guest.guest_name?.trim() && guest.guest_photo_url) photos.set(guest.id, guest.guest_photo_url);
     }
@@ -47,10 +54,23 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
     }));
   }
   return <section className="min-w-0 space-y-3">
-    {visibleProperties.length > 0 && <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border focus-visible:outline-ring" tabIndex={0} role="region" aria-label={t("compare")}>
+    {visibleProperties.length > 0 && <ComparisonScroll key={month} label={t("compare")} focusToday={focusToday}>
       <table className="w-max border-separate border-spacing-0 text-xs tabular-nums">
         <caption className="sr-only">{t("compare")}</caption>
-        <thead><tr><th scope="col" className="sticky left-0 z-20 w-32 min-w-32 border-r border-b bg-card px-2 py-1 text-left sm:w-44 sm:min-w-44">{t("property")}</th>{days.map(day => <th scope="col" key={day} className={`min-w-10 border-b px-1 py-1 text-center sm:min-w-14 ${monthBoundary(day) ? "border-l-2 border-l-foreground/40" : ""} ${arrival && day >= arrival && day < departure ? "bg-accent" : "bg-card"}`}><span className="block font-normal text-muted-foreground">{new Intl.DateTimeFormat(locale, {weekday:"short", timeZone:"UTC"}).format(new Date(`${day}T00:00:00Z`))}</span><span className="block">{Number(day.slice(-2))}</span><span className="block font-normal">{monthLabel.format(new Date(`${day}T00:00:00Z`)).replace(/\.$/, "")}</span></th>)}</tr></thead>
+        <thead><tr><th scope="col" className="sticky left-0 z-20 w-32 min-w-32 border-r border-b bg-card px-2 py-1 text-left sm:w-44 sm:min-w-44">{t("property")}</th>{days.map(day => {
+          const date = new Date(`${day}T00:00:00Z`);
+          const current = day === today;
+          return (
+            <th scope="col" key={day} aria-current={current ? "date" : undefined}
+              className={`min-w-10 border-b px-1 py-1 text-center sm:min-w-14 ${monthBoundary(day) ? "border-l-2 border-l-foreground/40" : ""} ${arrival && day >= arrival && day < departure ? "bg-accent" : "bg-card"}`}>
+              <span className="block font-normal text-muted-foreground">{weekday.format(date)}</span>
+              <span className={`mx-auto block size-5 rounded-full leading-5 ${current ? "bg-status-info text-status-info-foreground" : ""}`}>
+                {Number(day.slice(-2))}
+              </span>
+              <span className="block font-normal">{monthLabel.format(date).replace(/\.$/, "")}</span>
+            </th>
+          );
+        })}</tr></thead>
         <tbody>{visibleProperties.map(p => {
           const cells = occupancyRuns(days, busy.filter(e => e.property_id === p.id), names,
             labels.filter(g => g.property_id === p.id));
@@ -64,26 +84,34 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
           {days.map((day, i) => {
             const cell = cells[i];
             const status = cell?.displayKind ?? (p.known ? "available" : "unknown");
-            const occupied = cell ? occupiedColors[cell.displayKind] : null;
-            const photo = cell?.groupPhoto ?? (cell?.event.kind === "reservation" ? photos.get(cell.event.id) : undefined);
-            const previous = cell?.span === 0;
-            const next = cells[i+1]?.span === 0;
+            if (cell) {
+              if (!cell.span) return null;
+              const guest = !cell.group && cell.event.kind === "reservation" ? details.get(cell.event.id) : undefined;
+              const photo = cell.group?.photo ?? (guest && photos.get(cell.event.id));
+              const content = (
+                <span className="sticky left-32 flex w-fit max-w-full items-center gap-1.5 px-1.5 font-medium sm:left-44">
+                  {photo && cell.span > 1 && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded-full object-cover" />
+                  )}
+                  <span className="truncate">{cell.label || t(status)}</span>
+                </span>
+              );
+              return <td key={day} colSpan={cell.span} className="border-b px-0.5 py-1">
+                <div className={`relative h-8 rounded-md ${occupiedColors[cell.displayKind]}`}>
+                  {calendars[0].viewer.canSeeNames
+                    ? <StayDialog property={p.name} cell={cell} guest={guest} photo={photo}>{content}</StayDialog>
+                    : <span className="absolute inset-0 flex items-center">{content}</span>}
+                </div>
+              </td>;
+            }
             const rate = rates.find(r => r.property_id === p.id && overlaps(r.start_date, r.end_date, day));
-            const label = `${p.name} · ${day}: ${t(status)}${cell?.label ? " · " + cell.label : ""}${rate ? ` · ${money(Number(rate.amount),rate.currency)}` : ""}`;
-            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`relative flex h-8 items-center justify-center px-0.5 ${occupied ? `${occupied} ${!previous ? "ml-0.5 rounded-l-md border-l" : ""} ${!next ? "mr-0.5 rounded-r-md border-r" : ""}` : status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{occupied ? (cell && cell.span > 0 && <span
-              className="pointer-events-none absolute inset-y-0 left-0 z-[1] flex items-center gap-1.5 overflow-hidden px-1.5 text-left font-medium"
-              style={{width: `calc(${cell.span * 100}% - 3px)`}}>
-              {photo && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer"
-                  className={`size-6 shrink-0 rounded-full object-cover ${cell.span === 1 ? "hidden" : ""}`} />
-              )}
-              <span className="truncate">{cell.label || t(status)}</span>
-            </span>) : rate ? <span>${Number(rate.amount).toLocaleString(locale)}{multipleCurrencies && <span className="block text-[9px]">{rate.currency}</span>}</span> : status === "unknown" ? "?" : "·"}</span></div></td>;
+            const label = `${p.name} · ${day}: ${t(status)}${rate ? ` · ${money(Number(rate.amount),rate.currency)}` : ""}`;
+            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`flex h-8 items-center justify-center px-0.5 ${status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{rate ? <span>${Number(rate.amount).toLocaleString(locale)}{multipleCurrencies && <span className="block text-[9px]">{rate.currency}</span>}</span> : status === "unknown" ? "?" : "·"}</span></div></td>;
           })}
         </tr>})}</tbody>
       </table>
-    </div>}
+    </ComparisonScroll>}
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
       <AvailabilityLegend />
       <p>{t("gridRates", {currencies: [...new Set(rates.map(r => r.currency))].join(" / ") || "—"})}</p>
