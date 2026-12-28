@@ -20,3 +20,12 @@ test("internal group applies only to its occupied nights, including the last nig
   assert.equal(cells[0]?.groupPhoto, "family.jpg");
   assert.equal(occupancyRuns(days,[block],new Map(),[])[1]?.label,"");
 });
+
+test("internal stays look reserved without changing the underlying block", () => {
+  const block = { ...first, kind: "block" as const };
+  const group = { property_id: "a", first_night: days[1], last_night: days[2], label: "Wiki" };
+  const cells = occupancyRuns(days, [block], new Map(), [group]);
+  assert.deepEqual(cells.slice(0, 3).map(c => c?.displayKind), ["block", "reservation", "reservation"]);
+  assert.equal(cells[1]?.event.kind, "block");
+  assert.equal(occupancyRuns(days, [block], new Map(), [])[1]?.displayKind, "block");
+});

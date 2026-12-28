@@ -9,6 +9,7 @@ export function occupancyRuns(days: string[], events: Busy[], names: Map<string,
     const name = event.kind === "reservation" ? names.get(event.id)?.trim() : undefined;
     const group = !name && groups.find(g => g.first_night <= day && day <= g.last_night);
     return {
+      displayKind: group ? "reservation" as const : event.kind,
       event, groupPhoto: group ? group.photo : undefined, label: name || (group ? group.label.trim() : ""),
       key: group ? "group:" + group.first_night : event.kind + ":" + event.id,
       span: 1,
