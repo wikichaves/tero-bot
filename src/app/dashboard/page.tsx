@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import { Highlight } from "./agenda-highlight";
 import { AgendaControls } from "./agenda-controls";
 import { agendaUrl } from "./agenda-url";
@@ -391,7 +392,7 @@ async function NextStaysCard({
       <CardHeader>
         <AgendaControls query={query} filter={filter}>
           <a href={pdfUrl} download
-            className="inline-flex h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+            className={buttonVariants({ variant: "outline", size: "lg" })}>
             <Download className="size-4" aria-hidden />
             {t("agendaDownload")}
           </a>
