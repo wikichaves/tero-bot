@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { occupancyRuns } from "../../src/app/availability/occupancy";
+
+const days = ["2026-12-31","2027-01-01","2027-01-02","2027-01-03","2027-01-04"];
+const first = { property_id: "a", id: "1", start_date: days[0], end_date: days[3], kind: "reservation" as const };
+const second = { ...first, id: "2", start_date: days[3], end_date: days[4] };
+
+test("repeat guest across month boundary and separate back-to-back stays", () => {
+  const cells = occupancyRuns(days, [first,second], new Map([["1","Ana"],["2","Sol"]]), []);
+  assert.deepEqual(cells.map(c => c && [c.label,c.span]), [["Ana",1],["Ana",2],["Ana",0],["Sol",1],null]);
+});
+
+test("internal group applies only to its occupied nights, including the last night", () => {
+  const block = { ...first, kind: "block" as const };
+  const group = {property_id:"a", first_night:days[1], last_night:days[3], label:"Familia"};
+  const cells = occupancyRuns(days,[block],new Map(),[group]);
+  assert.deepEqual(cells.map(c => c?.label),["","Familia","Familia",undefined,undefined]);
+  assert.equal(occupancyRuns(days,[block],new Map(),[])[1]?.label,"");
+});

@@ -28,7 +28,7 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
   const unauthorized = requireCronSecret(request);
   if (unauthorized) return unauthorized;
 
-  const bosqueOnly = new URL(request.url).searchParams.get("scope") === "bosque";
+  const calendarOnly = new URL(request.url).searchParams.get("scope") === "bosque";
   const startedAt = Date.now();
   const ranAt = new Date().toISOString();
   const failures: SyncFailure[] = [];
@@ -46,10 +46,17 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
           .select("id, name, airbnb_ical_url")
           .not("airbnb_ical_url", "is", null)
           .abortSignal(AbortSignal.timeout(8000));
-        if (bosqueOnly) query.in("name", ["Casa Bosque 1", "Casa Bosque 2", "Casa Bosque 3", "Casa Bosque 4"]).eq("is_rental", true);
+        const hourly = ["Casa Bosque 1", "Casa Bosque 2", "Casa Bosque 3", "Casa Bosque 4", "Casa Merced"];
+        if (calendarOnly) query.in("name", hourly).eq("is_rental", true);
         const { data, error } = await query;
-        if (bosqueOnly && !error && data?.length !== 4) throw new Error("Missing Casa Bosque calendar");
         if (error) throw new Error(error.message);
+        if (calendarOnly) {
+          for (const name of hourly) {
+            if (!data?.some(p => p.name === name && p.airbnb_ical_url)) {
+              failures.push({ step: "airbnb", property: name, reason: "Missing hourly calendar" });
+            }
+          }
+        }
         return data;
       },
       { shouldRetry: (retryError) => isTransientError(retryError) },
@@ -68,7 +75,7 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
     for (const p of properties ?? []) {
       if (!p.airbnb_ical_url) continue;
       try {
-        airbnbResults[p.name] = await syncAirbnb(p.id, p.airbnb_ical_url, bosqueOnly);
+        airbnbResults[p.name] = await syncAirbnb(p.id, p.airbnb_ical_url, calendarOnly);
       } catch (e) {
         const reason = (e as Error).message;
         airbnbResults[p.name] = { error: reason };
@@ -85,8 +92,11 @@ export const GET = withCronAlerts("sync", async (request: Request) => {
     });
   }
 
-  if (bosqueOnly) {
+  if (calendarOnly) {
     const results = Object.values(airbnbResults).map(result => ({ ok: typeof result === "object" && !("error" in result) }));
+    for (const failure of failures) {
+      if (failure.property && !(failure.property in airbnbResults)) results.push({ ok: false });
+    }
     logCronSnapshot("cron.snapshot.bosque", ranAt, results, Date.now() - startedAt);
     return NextResponse.json({ synced: results.filter(r => r.ok).length }, { status: failures.length ? 503 : 200 });
   }
