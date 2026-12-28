@@ -1,3 +1,4 @@
+import { AvailabilityLegend, occupiedColors } from "./legend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { occupancyRuns, type StayLabel } from "./occupancy";
 import Link from "next/link";
@@ -63,13 +64,13 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
           {days.map((day, i) => {
             const cell = cells[i];
             const status = cell?.event.kind ?? (p.known ? "available" : "unknown");
-            const occupied = !!cell;
+            const occupied = cell ? occupiedColors[cell.event.kind] : null;
             const photo = cell?.groupPhoto ?? (cell?.event.kind === "reservation" ? photos.get(cell.event.id) : undefined);
             const previous = cell?.span === 0;
             const next = cells[i+1]?.span === 0;
             const rate = rates.find(r => r.property_id === p.id && overlaps(r.start_date, r.end_date, day));
             const label = `${p.name} · ${day}: ${t(status)}${cell?.label ? " · " + cell.label : ""}${rate ? ` · ${money(Number(rate.amount),rate.currency)}` : ""}`;
-            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`relative flex h-8 items-center justify-center px-0.5 ${occupied ? `bg-foreground text-background ${!previous ? "ml-0.5 rounded-l-md border-l" : ""} ${!next ? "mr-0.5 rounded-r-md border-r" : ""}` : status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{occupied ? (cell && cell.span > 0 && <span
+            return <td key={day} aria-label={label} title={label} className={`border-b py-1 text-center ${arrival && day >= arrival && day < departure ? "bg-accent/40" : ""}`}><div className={`relative flex h-8 items-center justify-center px-0.5 ${occupied ? `${occupied} ${!previous ? "ml-0.5 rounded-l-md border-l" : ""} ${!next ? "mr-0.5 rounded-r-md border-r" : ""}` : status === "available" ? "mx-0.5 rounded-md bg-status-ok/15 text-foreground" : "mx-0.5 rounded-md border border-dashed border-status-warning/50 text-status-warning"}`}><span aria-hidden="true">{occupied ? (cell && cell.span > 0 && <span
               className="pointer-events-none absolute inset-y-0 left-0 z-[1] flex items-center gap-1.5 overflow-hidden px-1.5 text-left font-medium"
               style={{width: `calc(${cell.span * 100}% - 3px)`}}>
               {photo && (
@@ -84,7 +85,7 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
       </table>
     </div>}
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
-      <div className="flex flex-wrap gap-x-4 gap-y-2">{(["available", "reservation", "unknown"] as const).map(status => <span key={status} className="flex items-center gap-1.5"><span className={`size-3 rounded-sm ${status === "available" ? "bg-status-ok/30" : status === "reservation" ? "bg-foreground" : "border border-dashed border-status-warning"}`} />{status === "reservation" ? `${t("reservation")} / ${t("block")}` : t(status)}</span>)}</div>
+      <AvailabilityLegend />
       <p>{t("gridRates", {currencies: [...new Set(rates.map(r => r.currency))].join(" / ") || "—"})}</p>
       <p className="flex basis-full items-start gap-2 border-t pt-2"><PawPrint className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{t("petPolicy")}</span></p>
     </div>
