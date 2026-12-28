@@ -63,8 +63,8 @@ export async function AvailabilityComparison({ calendars, properties, month, arr
           </span>{!p.known && <span className="block text-[10px] font-normal text-status-warning">{t("unknown")}</span>}</Link></th>
           {days.map((day, i) => {
             const cell = cells[i];
-            const status = cell?.event.kind ?? (p.known ? "available" : "unknown");
-            const occupied = cell ? occupiedColors[cell.event.kind] : null;
+            const status = cell?.displayKind ?? (p.known ? "available" : "unknown");
+            const occupied = cell ? occupiedColors[cell.displayKind] : null;
             const photo = cell?.groupPhoto ?? (cell?.event.kind === "reservation" ? photos.get(cell.event.id) : undefined);
             const previous = cell?.span === 0;
             const next = cells[i+1]?.span === 0;
