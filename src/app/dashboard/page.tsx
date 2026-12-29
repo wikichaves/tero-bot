@@ -1,3 +1,4 @@
+import { StaffAgenda } from "./staff-agenda";
 import { buttonVariants } from "@/components/ui/button";
 import { Highlight } from "./agenda-highlight";
 import { AgendaControls } from "./agenda-controls";
@@ -72,11 +73,8 @@ export default async function DashboardPage({ searchParams }: {
   // devuelven array vacío — correcto.
   const profile = await requireProfile();
 
-  // WIK-119: rol mantenimiento ve un dashboard ultra-simplificado —
-  // solo sus tareas. No accede a reservations/sensors/energy (data
-  // business-wide que no le toca).
   if (profile.role === "mantenimiento") {
-    return <MantenimientoDashboard profileId={profile.id} />;
+    return <MantenimientoDashboard profileId={profile.id} params={await searchParams} />;
   }
 
   const allowedIds = await getAllowedPropertyIds(profile);
@@ -198,15 +196,12 @@ export default async function DashboardPage({ searchParams }: {
   );
 }
 
-/**
- * WIK-119: dashboard para rol mantenimiento. Mínimo necesario —
- * solo sus tareas asignadas pendientes. No accede a data
- * business-wide (reservas, sensors, energy).
- */
-async function MantenimientoDashboard({ profileId }: { profileId: string }) {
+async function MantenimientoDashboard({ profileId, params }: {
+  profileId: string; params: Record<string, string | string[] | undefined>;
+}) {
   const t = await getTranslations("dashboard");
   const supabase = await createClient();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Montevideo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
   const { data: rows } = await supabase
     .from("tasks")
@@ -221,6 +216,7 @@ async function MantenimientoDashboard({ profileId }: { profileId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <StaffAgenda profileId={profileId} today={todayIso} params={params} />
       <div>
         <h1 className="text-4xl">{t("myTasksTitle")}</h1>
         <p className="text-sm text-muted-foreground">

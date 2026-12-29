@@ -93,6 +93,7 @@
     "back": "Back"
   },
   "nav": {
+    "staffAgenda": "Agenda",
     "operations": "Operations",
     "rentals": "Rentals",
     "openMenu": "Open menu",
@@ -289,6 +290,12 @@
     }
   },
   "dashboard": {
+    "staffSearch": "House, date or notes",
+    "staffDefaultTime": "{time} (standard)",
+    "staffNoTime": "Time pending",
+    "staffLoadError": "Could not load the agenda. Refresh the page.",
+    "staffNoNotes": "No notes",
+    "staffNoteHint": "Assigned staff can read this note. Leave out financial or private information.",
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
     "agendaDownload": "Download",
@@ -302,7 +309,7 @@
     "nextStaysTitle": "Arrivals and departures",
     "nextStaysDescription": "Arrivals and departures by date and time.",
     "addNote": "Add note",
-    "internalNote": "Internal note",
+    "internalNote": "Stay note",
     "saveNote": "Save",
     "cancelNote": "Cancel",
     "noteError": "Could not save. Refresh before trying again.",
@@ -855,8 +862,8 @@
       },
       "mantenimiento": {
         "scope": "Assigned",
-        "can": "View own tasks, report tasks and update the status of own tasks.",
-        "cannot": "View others’ tasks, reservations, availability, finances, cameras or administration."
+        "can": "View arrival times, departure times and stay notes for assigned homes, report and update own tasks.",
+        "cannot": "View others’ tasks, finances, availability, cameras or administration."
       },
       "proveedor": {
         "scope": "Assigned houses",

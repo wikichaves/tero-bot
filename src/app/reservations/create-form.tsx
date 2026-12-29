@@ -13,6 +13,7 @@ export type PropertyOption = { id: string; name: string; country: string };
 
 export function CreateReservationForm({ properties, selectedProperty }: { properties: PropertyOption[]; selectedProperty: string }) {
   const t = useTranslations("reservationsPage");
+  const dashboard = useTranslations("dashboard");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -50,7 +51,7 @@ export function CreateReservationForm({ properties, selectedProperty }: { proper
         <label className="space-y-2 text-sm"><span>{t("guestCount")}</span><Input name="guest_count" type="number" min="1" max="100" step="1" /></label>
         <label className="space-y-2 text-sm"><span>{t("amount")}</span><Input name="payout_amount" type="number" min="0" max="10000000" step="0.01" /><span className="text-xs text-muted-foreground">{t("amountHelp")}</span></label>
         <label className="space-y-2 text-sm"><span>{t("currency")}</span><select name="payout_currency" defaultValue="USD" className={selectClass}><option>USD</option><option>UYU</option><option>ARS</option></select></label>
-        <label className="space-y-2 text-sm sm:col-span-2"><span>{t("notes")}</span><textarea name="notes" maxLength={2000} rows={3} className="w-full rounded-md border border-input bg-background p-3" /></label>
+        <label className="space-y-2 text-sm sm:col-span-2"><span>{t("notes")}</span><span className="block text-xs text-muted-foreground">{dashboard("staffNoteHint")}</span><textarea name="notes" maxLength={2000} rows={3} className="w-full rounded-md border border-input bg-background p-3" /></label>
       </fieldset>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2"><Button type="submit" disabled={pending}>{t(pending ? "saving" : "save")}</Button><Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t("close")}</Button></div>

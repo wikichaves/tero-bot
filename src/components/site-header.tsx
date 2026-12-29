@@ -48,7 +48,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
   // WIK-74: "limpieza" se unificó en "mantenimiento". Antes el chequeo
   // era `role === "limpieza" || role === "mantenimiento"`.
   const isStaff = profile.role === "mantenimiento";
-  const homeHref = profile.role === "agency" ? "/availability" : isStaff ? "/my-tasks" : "/dashboard";
+  const homeHref = profile.role === "agency" ? "/availability" : "/dashboard";
   const allowedCountryIds = countryScope === undefined ? await getAllowedPropertyIds(profile) : countryScope;
   const activeCountry = await getActiveCountry(allowedCountryIds);
   const allowedCountries = await getAllowedCountries(allowedCountryIds);
@@ -90,6 +90,7 @@ export async function SiteHeader({ profile, countryScope }: { profile: Profile; 
   // ninguna está asignada a ti, no mostrar badge".
   const staffLeaves: NavLeaf[] = isStaff
     ? [
+        { href: "/dashboard", label: t("staffAgenda") },
         {
           href: "/tasks",
           label: t("tasks"),

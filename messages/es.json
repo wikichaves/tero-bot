@@ -93,6 +93,7 @@
     "back": "Volver"
   },
   "nav": {
+    "staffAgenda": "Agenda",
     "operations": "Operación",
     "rentals": "Alquileres",
     "openMenu": "Abrir menú",
@@ -289,6 +290,12 @@
     }
   },
   "dashboard": {
+    "staffSearch": "Casa, fecha o nota",
+    "staffDefaultTime": "{time} (habitual)",
+    "staffNoTime": "Hora a confirmar",
+    "staffLoadError": "No se pudo cargar la agenda. Actualizá la página.",
+    "staffNoNotes": "Sin notas",
+    "staffNoteHint": "El personal asignado puede leer esta nota. Evitá incluir importes o datos privados.",
     "title": "Lo próximo",
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
     "agendaDownload": "Descargar",
@@ -302,7 +309,7 @@
     "nextStaysTitle": "Llegadas y salidas",
     "nextStaysDescription": "Movimientos por fecha y hora.",
     "addNote": "Agregar nota",
-    "internalNote": "Nota interna",
+    "internalNote": "Nota de la estadía",
     "saveNote": "Guardar",
     "cancelNote": "Cancelar",
     "noteError": "No se pudo guardar. Actualizá la página antes de volver a intentar.",
@@ -855,8 +862,8 @@
       },
       "mantenimiento": {
         "scope": "Asignadas",
-        "can": "Ver sus tareas, reportar tareas y actualizar el estado de las propias.",
-        "cannot": "Ver tareas de otros, reservas, disponibilidad, finanzas, cámaras o administración."
+        "can": "Consultar horarios y notas de estadías de casas asignadas, ver sus tareas, reportarlas y actualizar su estado.",
+        "cannot": "Ver tareas ajenas, finanzas, disponibilidad, cámaras o administración."
       },
       "proveedor": {
         "scope": "Casas asignadas",
