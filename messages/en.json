@@ -478,13 +478,14 @@
     "title": "Sign in",
     "subtitle": "Access the panel with your phone.",
     "phoneLabel": "Phone",
-    "phonePlaceholder": "+598 99 123 456",
+    "phonePlaceholder": "099 123 456",
+    "phoneHint": "Uruguay: 099 123 456, 99 123 456 or +598 99 123 456.",
     "passwordLabel": "Password",
     "submit": "Sign in",
     "submitPending": "Signing in…",
     "errors": {
       "empty": "Enter your phone.",
-      "invalidPhone": "Invalid phone. Use format +598... or 099...",
+      "invalidPhone": "Check the phone number. In Uruguay use 099 123 456 or 99 123 456. For other countries include the country code.",
       "notFound": "No user found with that phone.",
       "credentials": "Invalid credentials."
     },
