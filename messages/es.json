@@ -93,6 +93,7 @@
     "back": "Volver"
   },
   "nav": {
+    "staffAgenda": "Agenda",
     "operations": "Operación",
     "rentals": "Alquileres",
     "openMenu": "Abrir menú",
@@ -289,6 +290,17 @@
     }
   },
   "dashboard": {
+    "staffSearch": "Casa, fecha o camas",
+    "staffDefaultTime": "{time} (habitual)",
+    "staffNoTime": "Hora a confirmar",
+    "staffLoadError": "No se pudo cargar la agenda. Actualizá la página.",
+    "beds": {
+      "confirm": "Camas a confirmar",
+      "separate": "Separar camas",
+      "together": "Unir camas",
+      "secondSeparate": "Segundo cuarto · separar camas",
+      "secondTogether": "Segundo cuarto · unir camas"
+    },
     "title": "Lo próximo",
     "errorLoadingReservations": "No se pudo cargar reservas: {error}",
     "agendaDownload": "Descargar",
@@ -855,8 +867,8 @@
       },
       "mantenimiento": {
         "scope": "Asignadas",
-        "can": "Ver sus tareas, reportar tareas y actualizar el estado de las propias.",
-        "cannot": "Ver tareas de otros, reservas, disponibilidad, finanzas, cámaras o administración."
+        "can": "Consultar horarios y camas de casas asignadas, ver sus tareas, reportarlas y actualizar su estado.",
+        "cannot": "Ver tareas ajenas, notas privadas, finanzas, disponibilidad, cámaras o administración."
       },
       "proveedor": {
         "scope": "Casas asignadas",

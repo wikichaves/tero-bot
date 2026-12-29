@@ -206,11 +206,13 @@ create policy properties_write on public.properties
   for all using (public.current_role() in ('admin', 'gestor'))
   with check (public.current_role() in ('admin', 'gestor'));
 
--- reservations: admin/gestor full; limpieza/mantenimiento read only
+-- ─── Staff agenda reservation privacy ───
+-- Staff receives only the scoped operational projection from the server.
 drop policy if exists reservations_read on public.reservations;
 create policy reservations_read on public.reservations
-  for select using (auth.role() = 'authenticated');
+  for select using (public.current_role() in ('admin', 'gestor'));
 
+-- ─── Reservation writes and task policies ───
 drop policy if exists reservations_write on public.reservations;
 create policy reservations_write on public.reservations
   for all using (public.current_role() in ('admin', 'gestor'))

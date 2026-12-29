@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/site-header";
  *
  *   - admin/gestor: reservas + alarmas + energía + mantenimiento
  *     (vista business-wide scopeada por property)
- *   - mantenimiento: solo sus tareas pendientes (el page condiciona
+ *   - mantenimiento: agenda operativa y sus tareas pendientes (el page condiciona
  *     el render según role)
  */
 export default async function DashboardLayout({

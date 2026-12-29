@@ -8,10 +8,11 @@ import { List, LogIn, LogOut, LoaderCircle, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { agendaUrl } from "./agenda-url";
 
-export function AgendaControls({ query, filter, children }: {
+export function AgendaControls({ query, filter, children, staff = false }: {
   query: string;
   filter: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  staff?: boolean;
 }) {
   const t = useTranslations("dashboard");
   const router = useRouter();
@@ -34,7 +35,7 @@ export function AgendaControls({ query, filter, children }: {
           {filter !== "all" && <input type="hidden" name="kind" value={filter} />}
           <SearchIcon aria-hidden className={`pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground ${pending ? "animate-spin" : ""}`} />
           <Input ref={input} type="search" name="q" maxLength={100} value={value}
-            aria-label={t("agendaSearch")} placeholder={t("agendaPlaceholder")}
+            aria-label={t(staff ? "staffSearch" : "agendaSearch")} placeholder={t("agendaPlaceholder")}
             className="px-10 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             onChange={event => {
               const next = event.target.value;
