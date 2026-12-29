@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { expandLoginPhone } from "./phone";
 import { normalizePhone } from "@/lib/whatsapp";
 
 export async function signIn(input: {
@@ -19,7 +20,7 @@ export async function signIn(input: {
   }
 
   if (!/^[+\d\s().-]+$/.test(identifier)) return { error: "errors.invalidPhone" };
-  const normalized = normalizePhone(identifier);
+  const normalized = normalizePhone(expandLoginPhone(identifier));
   if (!normalized || !/^\+[1-9]\d{7,14}$/.test(normalized)) return { error: "errors.invalidPhone" };
   const admin = createAdminClient();
   const { data: profile } = await admin.from("profiles").select("email")

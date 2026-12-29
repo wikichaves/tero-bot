@@ -48,7 +48,9 @@ export function LoginForm() {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder={t("phonePlaceholder")}
+          aria-describedby="phone-hint"
         />
+        <p id="phone-hint" className="text-xs text-muted-foreground">{t("phoneHint")}</p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">{t("passwordLabel")}</Label>
