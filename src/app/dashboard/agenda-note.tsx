@@ -26,6 +26,7 @@ export function AgendaNote({ query, internal = false, id, notes }: { query: stri
             else toast.error(t("noteError"));
           });
         }}>
+          <p className="text-xs text-muted-foreground">{t("staffNoteHint")}</p>
           <textarea autoFocus name="note" rows={2} maxLength={2000} disabled={pending}
             defaultValue={text ?? ""} aria-label={t("internalNote")} placeholder={t("internalNote")}
             className="w-full rounded-md border bg-transparent p-2 text-sm" />

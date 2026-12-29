@@ -1,18 +1,19 @@
 import "server-only";
 import Link from "next/link";
 import { parseISO } from "date-fns";
-import { BedDouble, LogIn, LogOut } from "lucide-react";
+import { StickyNote, LogIn, LogOut } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { formatDayShortDate } from "@/lib/i18n/date";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { agendaEvents, agendaLimit, movementFilter, PAGE_SIZE, shiftDay } from "./agenda";
+import { Highlight } from "./agenda-highlight";
 import { AgendaControls } from "./agenda-controls";
 import { agendaSearch } from "./agenda-search";
 import { formatAgendaTime } from "./agenda-time-format";
 import { agendaUrl } from "./agenda-url";
-import { staffBeds } from "./staff-beds";
+import { staffNotes } from "./staff-notes";
 
 async function staffMovements(profileId: string, today: string) {
   const ids = await getAllowedPropertyIds({id: profileId, role: "mantenimiento"});
@@ -36,7 +37,7 @@ async function staffMovements(profileId: string, today: string) {
   return agendaEvents(houses, [...reservations.data, ...stays], [], today).flatMap(event =>
     "reservation" in event ? [{
       house: event.property.name, date: event.date, time: event.time,
-      kind: event.dateField, beds: staffBeds(event.reservation.notes),
+      kind: event.dateField, notes: staffNotes(event.reservation.notes),
     }] : []);
 }
 
@@ -51,7 +52,7 @@ export async function StaffAgenda({profileId, today, params}: {
   const limit = agendaLimit(params.movements);
   const matches = agendaSearch(query, today);
   const events = rows?.filter(row => (filter === "all" || row.kind === filter) &&
-    (!query || matches(row.date, row.house, [t(row.kind === "check_in" ? "checkInLabel" : "checkOutLabel")], t(`beds.${row.beds}`))));
+    (!query || matches(row.date, row.house, [t(row.kind === "check_in" ? "checkInLabel" : "checkOutLabel")], row.notes)));
   return <Card>
     <CardHeader>
       <CardTitle>{t("agendaHeading")}</CardTitle>
@@ -71,8 +72,13 @@ export async function StaffAgenda({profileId, today, params}: {
               <span className={`flex w-fit items-center gap-1 rounded-full px-2 py-1 font-medium ${arrival ? "bg-status-ok/10 text-status-ok" : "bg-status-warning/10 text-status-warning"}`}>
                 <Icon className="size-4" aria-hidden />{t(arrival ? "checkInLabel" : "checkOutLabel")}
               </span>
-              <strong>{row.house}</strong>
-              <span className="flex items-center gap-2"><BedDouble className="size-4 shrink-0" aria-hidden />{t(`beds.${row.beds}`)}</span>
+              <strong className="col-span-full sm:col-span-1"><Highlight text={row.house} query={query} /></strong>
+              <div className="col-span-full flex min-w-0 items-start gap-2 sm:col-span-1">
+                <StickyNote className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {row.notes ? <Highlight text={row.notes} query={query} exact /> : t("staffNoNotes")}
+                </span>
+              </div>
             </li>;
           })}
         </ul>}

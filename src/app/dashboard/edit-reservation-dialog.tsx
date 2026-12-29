@@ -248,7 +248,8 @@ export function EditReservationDialog({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="notes">Notas internas</Label>
+              <Label htmlFor="notes">{t("dashboard.internalNote")}</Label>
+              <p className="text-xs text-muted-foreground">{t("dashboard.staffNoteHint")}</p>
               <textarea
                 id="notes"
                 name="notes"

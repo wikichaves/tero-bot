@@ -290,17 +290,12 @@
     }
   },
   "dashboard": {
-    "staffSearch": "House, date or beds",
+    "staffSearch": "House, date or notes",
     "staffDefaultTime": "{time} (standard)",
     "staffNoTime": "Time pending",
     "staffLoadError": "Could not load the agenda. Refresh the page.",
-    "beds": {
-      "confirm": "Beds to confirm",
-      "separate": "Separate beds",
-      "together": "Join beds",
-      "secondSeparate": "Second bedroom · separate beds",
-      "secondTogether": "Second bedroom · join beds"
-    },
+    "staffNoNotes": "No notes",
+    "staffNoteHint": "Assigned staff can read this note. Leave out financial or private information.",
     "title": "What’s next",
     "errorLoadingReservations": "Could not load reservations: {error}",
     "agendaDownload": "Download",
@@ -314,7 +309,7 @@
     "nextStaysTitle": "Arrivals and departures",
     "nextStaysDescription": "Arrivals and departures by date and time.",
     "addNote": "Add note",
-    "internalNote": "Internal note",
+    "internalNote": "Stay note",
     "saveNote": "Save",
     "cancelNote": "Cancel",
     "noteError": "Could not save. Refresh before trying again.",
@@ -867,8 +862,8 @@
       },
       "mantenimiento": {
         "scope": "Assigned",
-        "can": "View arrival times, departure times and bed setups for assigned homes, report and update own tasks.",
-        "cannot": "View others’ tasks, private notes, finances, availability, cameras or administration."
+        "can": "View arrival times, departure times and stay notes for assigned homes, report and update own tasks.",
+        "cannot": "View others’ tasks, finances, availability, cameras or administration."
       },
       "proveedor": {
         "scope": "Assigned houses",

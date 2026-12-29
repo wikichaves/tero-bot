@@ -1,16 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { staffBeds } from "../src/app/dashboard/staff-beds";
+import { staffNotes } from "../src/app/dashboard/staff-notes";
 import { agendaEvents } from "../src/app/dashboard/agenda";
 
-test("only fixed bed instructions leave private notes", () => {
-  assert.equal(staffBeds("3 adultos. Camas separadas. USD 450"), "separate");
-  assert.equal(staffBeds("Habría que unir las dos camas."), "together");
-  assert.equal(staffBeds("Segudo cuarto, separar en dos camas"), "secondSeparate");
-  assert.equal(staffBeds("Segundo dormitorio: juntar camas"), "secondTogether");
-  for (const note of [null, "USD 300", "No separar camas", "¿Unir camas?", "Unir camas o separar camas"]) {
-    assert.equal(staffBeds(note), "confirm");
-  }
+test("staff see original bed instructions and special requests", () => {
+  const note = "No juntar las camas.\nPreparar cuna y dejar toallas extra.";
+  assert.equal(staffNotes(note), note);
+  assert.equal(staffNotes(null), "");
+});
+
+test("financial sentences and Airbnb references are removed before search", () => {
+  assert.equal(staffNotes("Camas separadas. USD 450. Dejar cuna."), "Camas separadas. Dejar cuna.");
+  assert.equal(staffNotes("Airbnb reservation: HMABC12345\nHabilitar cuarto de servicio.\nSaldo $900"), "Habilitar cuarto de servicio.");
+  assert.equal(staffNotes("Ganancia 3000\nPaid 250 EUR"), "");
 });
 
 test("agenda rejects unassigned properties and keeps only upcoming events", () => {
