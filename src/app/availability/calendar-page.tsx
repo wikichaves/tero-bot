@@ -38,7 +38,7 @@ export default async function AvailabilityPage({searchParams}:{searchParams:Prom
   const date=(value:string)=>new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(`${value}T00:00:00Z`));
   const money=(amount:number|string,currency:string)=>new Intl.NumberFormat(locale,{style:"currency",currency,maximumFractionDigits:2}).format(Number(amount));
   return <main className="mx-auto w-full max-w-6xl flex-1 min-w-0 space-y-3 p-4 sm:p-6">
-    <AvailabilityHeader params={params} active={compare ? "compare" : "calendar"} />
+    <AvailabilityHeader selected={selected || null} params={params} active={compare ? "compare" : "calendar"} />
     <div className="flex flex-wrap items-center gap-2 pt-1">
     <AvailabilityFilters month={month} selected={selected} count={count} view={compare ? "compare" : "calendar"} />
     </div>
