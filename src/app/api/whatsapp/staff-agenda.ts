@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { staffMovements } from "@/app/dashboard/staff-movements";
 import type { Locale } from "@/i18n/locales";
 import { shiftDay } from "@/app/dashboard/agenda";
@@ -30,26 +31,60 @@ export function parseStaffAgenda(text: string) {
   };
 }
 
+export const agendaCursor = z.object({
+  type: z.literal("agenda_more"),
+  today: z.string(),
+  query: z.object({
+    kind: z.enum(["check_in", "check_out"]).nullable(),
+    day: z.union([z.literal(0), z.literal(1)]).nullable(),
+    house: z.string().nullable(),
+    notes: z.boolean(),
+  }),
+  start: z.string().date(),
+  offset: z.number().int().nonnegative(),
+});
+
+export function wantsMoreAgenda(text: string) {
+  return /^(ver mas|mas|more|see more)$/.test(normalize(text));
+}
+
 export function agendaReply(rows: Awaited<ReturnType<typeof staffMovements>>,
-  query: NonNullable<ReturnType<typeof parseStaffAgenda>>, today: string, locale: Locale) {
+  query: NonNullable<ReturnType<typeof parseStaffAgenda>>, today: string, locale: Locale, start = today, offset = 0) {
   const {dashboard: t, whatsapp} = locale === "es" ? es : en;
   const date = query.day === null ? null : shiftDay(today, query.day);
+  const end = shiftDay(start, 5);
+  const calendar = new Intl.DateTimeFormat(locale === "es" ? "es-UY" : "en-US", {
+    weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+  });
   let reply = "*" + t.agendaHeading + "*";
   let count = 0;
+  function more(nextStart: string, nextOffset: number) {
+    return {
+      text: (count ? reply : whatsapp.agendaEmptyWindow) + "\n\n" + whatsapp.agendaMore,
+      intent: { type: "agenda_more", today, query, start: nextStart, offset: nextOffset },
+    };
+  }
+  let matched = 0;
   for (const row of rows) {
+    if (row.date < start) continue;
     if ((query.kind && row.kind !== query.kind) || (date && row.date !== date) ||
         (query.house && !normalize(row.house).endsWith(query.house)) ||
         (query.notes && !row.notes)) continue;
+    if (row.date >= end) return more(row.date, 0);
+    if (matched++ < offset) continue;
     const arrival = row.kind === "check_in";
     const time = row.time ? formatAgendaTime(row.time) :
       arrival ? t.staffDefaultTime.replace("{time}", "4pm") : t.staffNoTime;
-    const day = row.date.split("-").reverse().join("/");
+    const label = calendar.format(new Date(row.date + "T00:00:00Z"));
+    const day = locale === "es"
+      ? label.charAt(0).toUpperCase() + label.slice(1).replace(",", "")
+      : label;
     const notes = row.notes.length > 500 ? row.notes.slice(0, 500) + "…" : row.notes;
     const line = "\n\n*" + row.house + "* · " + day + "\n" +
       (arrival ? t.checkInLabel : t.checkOutLabel) + " · " + time + (notes ? "\n" + notes : "");
-    if (count === 10 || reply.length + line.length > 3900) return reply + "\n\n" + whatsapp.agendaMore;
+    if (reply.length + line.length > 3900) return more(start, offset + count);
     reply += line;
     count++;
   }
-  return count ? reply : t.agendaEmpty;
+  return { text: count ? reply : t.agendaEmpty, intent: null };
 }

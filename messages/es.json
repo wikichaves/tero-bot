@@ -885,7 +885,9 @@
   },
   "whatsapp": {
     "agendaError": "No pude cargar la agenda. Probá de nuevo.",
-    "agendaMore": "Ver más en https://tero.bot/dashboard",
+    "agendaMore": "Respondé *Ver más* para seguir.",
+    "agendaEmptyWindow": "No hay movimientos para esta consulta en los próximos 5 días.",
+    "agendaRestart": "Mandá *agenda* para ver los próximos 5 días.",
     "cameras": {
       "help": "*Cámaras* (admin/gestor)\n• _camaras_ — últimas fotos de tus cámaras\n• _camaras <nombre>_ — filtrar por cámara o propiedad\nEj: _camaras esquina_\nSon fotos guardadas, no video en vivo; cada una indica su antigüedad.",
       "denied": "Las cámaras están disponibles solo para administradores y gestores con acceso a la propiedad.",
