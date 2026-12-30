@@ -885,7 +885,9 @@
   },
   "whatsapp": {
     "agendaError": "Could not load the schedule. Please try again.",
-    "agendaMore": "See more at https://tero.bot/dashboard",
+    "agendaMore": "Reply *More* to continue.",
+    "agendaEmptyWindow": "No matching movements in the next 5 days.",
+    "agendaRestart": "Send *schedule* to see the next 5 days.",
     "cameras": {
       "help": "*Cameras* (admin/manager)\n• _camaras_ — latest photos from your cameras\n• _camaras <name>_ — filter by camera or property\nExample: _camaras esquina_\nThese are saved photos, not live video; each shows its age.",
       "denied": "Cameras are available only to admins and managers with access to the property.",

@@ -35,7 +35,7 @@ import type { Profile } from "@/lib/types";
 import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { getCameraSnapshots, parseCameraRequest } from "@/lib/cameras/snapshots";
 import { staffMovements } from "@/app/dashboard/staff-movements";
-import { canReadAgenda, agendaReply, parseStaffAgenda } from "./staff-agenda";
+import { agendaCursor, wantsMoreAgenda, canReadAgenda, agendaReply, parseStaffAgenda } from "./staff-agenda";
 import { tr } from "@/lib/i18n/messages";
 
 /**
@@ -589,18 +589,32 @@ async function autoReply(opts: {
   const availabilityProfile = await getProfile();
   if (opts.messageType === "text" && availabilityProfile && canReadAgenda(availabilityProfile.role)
       && !looksLikeCreateTaskCommand(opts.messageBody) && !looksLikeCreateExpenseCommand(opts.messageBody)) {
-    const query = parseStaffAgenda(opts.messageBody ?? "");
-    if (query) {
+    const body = opts.messageBody ?? "";
+    const query = parseStaffAgenda(body);
+    if (query || wantsMoreAgenda(body)) {
       const locale = await getLocale();
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Montevideo" }).format(new Date());
-      let text: string;
+      let reply: { text: string; intent?: unknown };
       try {
-        const rows = await staffMovements(availabilityProfile.id, today, availabilityProfile.role);
-        text = agendaReply(rows, query, today, locale);
+        let cursor;
+        if (!query) {
+          const { data } = await createAdminClient().from("whatsapp_messages").select("raw")
+            .eq("conversation_id", opts.conversationId).eq("direction", "outbound")
+            .order("sent_at", { ascending: false }).limit(1).maybeSingle().throwOnError();
+          const parsed = agendaCursor.safeParse(data?.raw);
+          if (parsed.success && parsed.data.today === today) cursor = parsed.data;
+        }
+        const filter = query ?? cursor?.query;
+        if (filter) {
+          const rows = await staffMovements(availabilityProfile.id, today, availabilityProfile.role);
+          reply = agendaReply(rows, filter, today, locale, cursor?.start, cursor?.offset);
+        } else {
+          reply = { text: await tr(locale, "whatsapp.agendaRestart") };
+        }
       } catch {
-        text = await tr(locale, "whatsapp.agendaError");
+        reply = { text: await tr(locale, "whatsapp.agendaError") };
       }
-      await sendAndPersist({ phoneNumberId: opts.phoneNumberId, peer: opts.peer, conversationId: opts.conversationId, text });
+      await sendAndPersist({ phoneNumberId: opts.phoneNumberId, peer: opts.peer, conversationId: opts.conversationId, ...reply });
       return;
     }
   }
