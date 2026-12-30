@@ -291,6 +291,9 @@
   },
   "dashboard": {
     "staffSearch": "House, date or notes",
+    "peopleOne": "{n} person",
+    "peopleOther": "{n} people",
+    "peopleUnknown": "Group size to be confirmed",
     "staffDefaultTime": "{time} (standard)",
     "staffNoTime": "Time pending",
     "staffLoadError": "Could not load the agenda. Refresh the page.",
