@@ -4,42 +4,14 @@ import { parseISO } from "date-fns";
 import { StickyNote, LogIn, LogOut } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { formatDayShortDate } from "@/lib/i18n/date";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { agendaEvents, agendaLimit, movementFilter, PAGE_SIZE, shiftDay } from "./agenda";
+import { agendaLimit, movementFilter, PAGE_SIZE } from "./agenda";
 import { Highlight } from "./agenda-highlight";
 import { AgendaControls } from "./agenda-controls";
 import { agendaSearch } from "./agenda-search";
 import { formatAgendaTime } from "./agenda-time-format";
 import { agendaUrl } from "./agenda-url";
-import { staffNotes } from "./staff-notes";
-
-async function staffMovements(profileId: string, today: string) {
-  const ids = await getAllowedPropertyIds({id: profileId, role: "mantenimiento"});
-  if (!ids?.length) return [];
-  const db = createAdminClient();
-  const {data: houses} = await db.from("properties").select("id,name")
-    .in("id", ids).eq("is_rental", true).throwOnError();
-  if (!houses.length) return [];
-  const rentals = houses.map(h => h.id);
-  const [reservations, internal] = await Promise.all([
-    db.from("reservations").select("property_id,check_in,check_out,check_in_time,check_out_time,notes")
-      .in("property_id", rentals).in("status", ["confirmed", "altered"])
-      .gte("check_out", today).order("check_in").throwOnError(),
-    db.from("internal_stay_labels").select("property_id,first_night,last_night,check_in_time,check_out_time,notes")
-      .in("property_id", rentals).gte("last_night", shiftDay(today, -1)).throwOnError(),
-  ]);
-  const stays = internal.data.map(s => ({
-    property_id: s.property_id, check_in: s.first_night, check_out: shiftDay(s.last_night, 1),
-    check_in_time: s.check_in_time, check_out_time: s.check_out_time, notes: s.notes,
-  }));
-  return agendaEvents(houses, [...reservations.data, ...stays], [], today).flatMap(event =>
-    "reservation" in event ? [{
-      house: event.property.name, date: event.date, time: event.time,
-      kind: event.dateField, notes: staffNotes(event.reservation.notes),
-    }] : []);
-}
+import { staffMovements } from "./staff-movements";
 
 export async function StaffAgenda({profileId, today, params}: {
   profileId: string; today: string; params: Record<string, string | string[] | undefined>;

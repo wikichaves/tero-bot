@@ -884,6 +884,8 @@
     }
   },
   "whatsapp": {
+    "agendaError": "No pude cargar la agenda. Probá de nuevo.",
+    "agendaMore": "Ver más en https://tero.bot/dashboard",
     "cameras": {
       "help": "*Cámaras* (admin/gestor)\n• _camaras_ — últimas fotos de tus cámaras\n• _camaras <nombre>_ — filtrar por cámara o propiedad\nEj: _camaras esquina_\nSon fotos guardadas, no video en vivo; cada una indica su antigüedad.",
       "denied": "Las cámaras están disponibles solo para administradores y gestores con acceso a la propiedad.",
@@ -893,8 +895,8 @@
       "failed": "No pude enviar todas las fotos. Podés ver las últimas capturas en https://tero.bot/cameras o intentar de nuevo."
     },
     "help": {
-      "headerFull": "*{appName} Comandos*\n\n*Consumo* (admin/gestor)\n• _consumo_ — resumen total (hoy + 7 días)\n• _consumo <nombre>_ — filtrar por propiedad\nEj: _consumo merced_ o _consumo 14 julio_\n\n*Ambientes* (admin/gestor)\n• _ambientes_ — T/H promedio últimas 24 h por ambiente\n\n*Tareas*\n• _tareas_ — tus tareas pendientes\n• _tarea <descripción>_ — crear una tarea nueva\nEj: _tarea se rompió la canilla del baño_\n• mandá una *foto* (con o sin caption) → crea tarea automática\n\n*Ayuda*\n• _ayuda_ — esta lista",
-      "headerStaff": "*{appName} Comandos*\n\n*Tareas*\n• _tareas_ — tus tareas pendientes\n• _tarea <descripción>_ — crear una tarea (te queda asignada)\nEj: _tarea se rompió la canilla del baño_\n• mandá una *foto* → crea tarea automática\n\n*Ayuda*\n• _ayuda_ — esta lista",
+      "headerFull": "*{appName} Comandos*\n\n*Agenda*\n• _próximos check-in_, _próximos check-out_ o _horarios_\n• _notas Casa 2_ o _salidas mañana_\n\n*Consumo* (admin/gestor)\n• _consumo_ — resumen total (hoy + 7 días)\n• _consumo <nombre>_ — filtrar por propiedad\nEj: _consumo merced_ o _consumo 14 julio_\n\n*Ambientes* (admin/gestor)\n• _ambientes_ — T/H promedio últimas 24 h por ambiente\n\n*Tareas*\n• _tareas_ — tus tareas pendientes\n• _tarea <descripción>_ — crear una tarea nueva\nEj: _tarea se rompió la canilla del baño_\n• mandá una *foto* (con o sin caption) → crea tarea automática\n\n*Ayuda*\n• _ayuda_ — esta lista",
+      "headerStaff": "*{appName} Comandos*\n\n*Agenda*\n• _próximos check-in_, _próximos check-out_ o _horarios_\n• _notas Casa 2_ o _salidas mañana_\n\n*Tareas*\n• _tareas_ — tus tareas pendientes\n• _tarea <descripción>_ — crear una tarea (te queda asignada)\nEj: _tarea se rompió la canilla del baño_\n• mandá una *foto* → crea tarea automática\n\n*Ayuda*\n• _ayuda_ — esta lista",
       "headerGuest": "*{appName} Comandos*\n\n*Ambientes*\n• _ambientes_ — T/H promedio últimas 24 h por ambiente\n\n*Ayuda*\n• _ayuda_ — esta lista"
     },
     "myTasks": {
