@@ -4,7 +4,8 @@ import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { useTransition, type ReactNode } from "react";
+import { syncAvailability } from "./actions";
+import { useTransition, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 function destination(month: string, property: string, count: number, view: string) {
@@ -26,13 +27,33 @@ export function MonthNavigation({ month, selected, count, view }: { month: strin
   </nav>;
 }
 
-export function AvailabilityRefresh() {
+export function AvailabilityRefresh({ selected, canSync, disabled }: {
+  selected: string | null; canSync: boolean; disabled: boolean;
+}) {
   const t = useTranslations("availability");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  return <span className="shrink-0" aria-busy={pending}>
-    <Button type="button" variant="outline" size="xs" className="rounded-full text-muted-foreground" disabled={pending} onClick={() => startTransition(() => router.refresh())}><RefreshCw aria-hidden="true" className={pending ? "animate-spin" : ""} />{t("refresh")}</Button>
-    {pending && <span role="status" className="sr-only">{t("updating")}</span>}
+  const [success, setSuccess] = useState<boolean | null>(null);
+  function update() {
+    startTransition(async () => {
+      if (!canSync) return router.refresh();
+      setSuccess(null);
+      try {
+        const result = await syncAvailability(selected);
+        setSuccess(result.ok);
+      } catch {
+        setSuccess(false);
+      }
+    });
+  }
+  return <span className="flex flex-wrap items-center gap-2" aria-busy={pending}>
+    <Button type="button" variant="outline" size="sm" disabled={pending || (canSync && disabled)} onClick={update}>
+      <RefreshCw aria-hidden="true" className={pending ? "animate-spin" : ""} />
+      {canSync ? t(pending ? "syncingAirbnb" : "syncAirbnb") : t(pending ? "updating" : "refresh")}
+    </Button>
+    <span role="status" className={success ? "text-xs text-muted-foreground" : "text-xs text-status-warning"}>
+      {!pending && success !== null && t(success ? "syncDone" : "syncError")}
+    </span>
   </span>;
 }
 
