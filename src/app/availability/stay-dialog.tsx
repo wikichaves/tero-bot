@@ -1,3 +1,4 @@
+import { StayEditor } from "./stay-editor";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatGuestGroup, shiftDay } from "../dashboard/agenda";
@@ -6,7 +7,8 @@ import type { occupancyRuns } from "./occupancy";
 
 import { guestTotal, type GuestDetails } from "./comparison-data";
 
-export async function StayDialog({ cell, property, guest, photo, children }: {
+export async function StayDialog({ admin, cell, property, guest, photo, children }: {
+  admin: boolean;
   cell: NonNullable<ReturnType<typeof occupancyRuns>[number]>;
   property: string;
   guest?: GuestDetails;
@@ -21,7 +23,7 @@ export async function StayDialog({ cell, property, guest, photo, children }: {
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const date = (day: string, time?: string | null) =>
     formatter.format(new Date(day + "T00:00:00Z")) + (time ? " · " + formatAgendaTime(time) : "");
-  const kind = group ? t("stayInfo.internal") : t(event.kind);
+  const kind = group ? t(group.stay_type==="direct"?"stayInfo.direct":"stayInfo.internal") : t(event.kind);
   const title = cell.label || kind;
   const notes = details?.notes?.trim().replace(/^Airbnb reservation: H[A-Z0-9]{6,12}$/, "");
   const breakdown = guest && await formatGuestGroup(guest);
@@ -57,6 +59,8 @@ export async function StayDialog({ cell, property, guest, photo, children }: {
           </div>
         </>}
       </dl>
+      {group?.missing_block && <p className="text-status-warning">{t("stayInfo.warning")}</p>}
+      {admin && (group || event.kind==="block") && <StayEditor property={event.property_id} start={start} end={end} stay={group}/>}
     </DialogContent>
   </Dialog>;
 }

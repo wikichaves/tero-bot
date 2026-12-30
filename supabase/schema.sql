@@ -1945,3 +1945,67 @@ alter table public.internal_stay_labels
   add column if not exists check_in_time time not null default '16:00',
   add column if not exists check_out_time time not null default '10:00',
   add column if not exists notes text check (length(notes) <= 2000);
+
+-- ─── Converted stays ───
+alter table public.internal_stay_labels
+  add column if not exists stay_type text not null default 'internal' check(stay_type in ('internal','direct')),
+  add column if not exists block_origin text check(block_origin in ('airbnb','local')),
+  add column if not exists guest_adults integer check(guest_adults between 1 and 100),
+  add column if not exists guest_children integer check(guest_children between 0 and 100),
+  add column if not exists guest_infants integer check(guest_infants between 0 and 100),
+  add column if not exists photo_path text,
+  add column if not exists amount numeric(12,2) check(amount >= 0),
+  add column if not exists currency text check(currency in ('USD','UYU','ARS'));
+
+-- Keep the original feed intact. Local stays retain occupancy if the feed changes.
+create or replace view public.effective_availability_blocks as
+  select id, property_id, start_date, end_date from public.availability_blocks
+  union all
+  select agenda_id, property_id, first_night, last_night+1 from public.internal_stay_labels;
+
+create or replace view public.converted_stays as
+  select s.*, case s.block_origin
+    when 'airbnb' then not exists(select 1 from public.availability_imports b where b.property_id=s.property_id
+      and b.kind='block' and b.start_date<=s.first_night and b.end_date>s.last_night)
+    when 'local' then not exists(select 1 from public.availability_blocks b where b.property_id=s.property_id
+      and b.start_date<=s.first_night and b.end_date>s.last_night)
+    else false end as missing_block
+  from public.internal_stay_labels s;
+revoke all on public.effective_availability_blocks, public.converted_stays from public,anon,authenticated;
+grant select on public.effective_availability_blocks, public.converted_stays to service_role;
+
+create or replace function public.guard_converted_stay() returns trigger
+language plpgsql set search_path=public as $$
+begin
+  if tg_op='DELETE' then
+    perform pg_advisory_xact_lock(hashtextextended(old.property_id::text,781));
+    if old.block_origin is null or exists(select from converted_stays where agenda_id=old.agenda_id and missing_block)
+      then raise exception 'Original block missing'; end if;
+    return old;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(new.property_id::text,781));
+  if tg_table_name='reservations' then
+    if new.source='manual' and new.status<>'cancelled' and exists(select from internal_stay_labels
+      where property_id=new.property_id and first_night<new.check_out and last_night>=new.check_in)
+      then raise exception 'Stay overlap'; end if;
+    return new;
+  end if;
+  if exists(select from availability_blocks where property_id=new.property_id and start_date<=new.first_night and end_date>new.last_night)
+    then new.block_origin:='local';
+  elsif exists(select from availability_imports where property_id=new.property_id and kind='block' and start_date<=new.first_night and end_date>new.last_night)
+    then new.block_origin:='airbnb';
+  else raise exception 'Block missing'; end if;
+  if exists(select from internal_stay_labels where property_id=new.property_id and agenda_id<>new.agenda_id and first_night<=new.last_night and last_night>=new.first_night)
+    or exists(select from reservations where property_id=new.property_id and status<>'cancelled' and check_in<=new.last_night and check_out>new.first_night)
+    or exists(select from availability_imports where property_id=new.property_id and kind='reservation' and start_date<=new.last_night and end_date>new.first_night)
+    then raise exception 'Stay overlap'; end if;
+  return new;
+end $$;
+drop trigger if exists guard_conversion on public.internal_stay_labels;
+create trigger guard_conversion before insert or delete or update of property_id,first_night,last_night on public.internal_stay_labels
+for each row execute function public.guard_converted_stay();
+drop trigger if exists guard_manual_stay on public.reservations;
+create trigger guard_manual_stay before insert or update of property_id,check_in,check_out,status on public.reservations
+for each row execute function public.guard_converted_stay();
+insert into storage.buckets(id,name,public) values ('internal-stay-photos','internal-stay-photos',false) on conflict do nothing;
+notify pgrst,'reload schema';

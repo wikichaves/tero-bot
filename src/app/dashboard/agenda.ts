@@ -3,7 +3,7 @@ import { addDays, formatISO, parseISO } from "date-fns";
 import type { Reservation } from "@/lib/types";
 import { getTranslations } from "next-intl/server";
 
-export type InternalStay = Pick<Reservation, "check_in_time" | "check_out_time" | "notes"> & { agenda_id: string; property_id: string; first_night: string; last_night: string; label: string };
+export type InternalStay = Pick<Reservation, "check_in_time" | "check_out_time" | "notes"> & { guest_adults?: number|null; guest_children?: number|null; guest_infants?: number|null; photo_path?: string|null; stay_type?: string; agenda_id: string; property_id: string; first_night: string; last_night: string; label: string };
 
 export function shiftDay(day: string, amount: number) {
   return formatISO(addDays(parseISO(day), amount), { representation: "date" });
@@ -103,7 +103,7 @@ export function matchesMovement(event: { dateField: string }, filter: ReturnType
 }
 
 type SearchEvent = { date: string; dateField: string; property: { name: string } } & (
-  | { stay: Pick<InternalStay, "label" | "notes"> }
+  | { stay: Pick<InternalStay, "label" | "notes" | "stay_type"> }
   | { reservation: Pick<Reservation, "guest_name" | "guest_location" | "notes"> }
 );
 
@@ -113,7 +113,7 @@ export function agendaPredicate(query: string, today: string, filter: ReturnType
     if (!matchesMovement(event, filter)) return false;
     if (!query) return true;
     const guest = "stay" in event
-      ? [event.stay.label, "uso interno internal"]
+      ? [event.stay.label, event.stay.stay_type==="direct" ? "directa direct" : "uso interno internal"]
       : [event.reservation.guest_name, event.reservation.guest_location];
     return matches(event.date, event.property.name, [...guest,
       event.dateField === "check_in" ? "entrada llegada checkin" : "salida checkout"],

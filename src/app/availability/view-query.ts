@@ -2,7 +2,7 @@ export type AvailabilityParams = Record<string, string | string[] | undefined>;
 export type AvailabilityView = 'search' | 'compare' | 'calendar';
 
 export function availabilityView(params: AvailabilityParams): AvailabilityView {
-  return params.view === 'compare' || params.view === 'calendar' ? params.view : 'search';
+  return params.view === 'search' || params.view === 'calendar' ? params.view : 'compare';
 }
 
 export function availabilityViewUrl(params: AvailabilityParams, view: AvailabilityView) {

@@ -50,7 +50,7 @@ export async function availabilityReply(profileId: string, text: string): Promis
   const selectedIds=candidates.map(p=>p.id);
   const [reservations,blocks,imports,sync] = await Promise.all([
     db.from("reservations").select("property_id,check_in,check_out").in("property_id",selectedIds).neq("status","cancelled").lt("check_in",end).gt("check_out",start),
-    db.from("availability_blocks").select("property_id,start_date,end_date").in("property_id",selectedIds).lt("start_date",end).gt("end_date",start),
+    db.from("effective_availability_blocks").select("property_id,start_date,end_date").in("property_id",selectedIds).lt("start_date",end).gt("end_date",start),
     db.from("availability_imports").select("property_id,start_date,end_date").in("property_id",selectedIds).lt("start_date",end).gt("end_date",start),
     db.from("availability_sync").select("property_id,last_success_at,failed,source_hash").in("property_id",selectedIds),
   ]);

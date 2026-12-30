@@ -20,14 +20,14 @@ export async function staffMovements(profileId: string, today: string, role: "ad
     db.from("reservations").select("property_id,guest_name,guest_photo_url,guest_count,guest_adults,guest_children,guest_infants,check_in,check_out,check_in_time,check_out_time,notes")
       .in("property_id", rentals).in("status", ["confirmed", "altered"])
       .gte("check_out", today).order("check_in").order("id").throwOnError(),
-    db.from("internal_stay_labels").select("property_id,label,first_night,last_night,check_in_time,check_out_time,notes")
+    db.from("internal_stay_labels").select("property_id,label,first_night,last_night,check_in_time,check_out_time,notes,guest_adults,guest_children,guest_infants,photo_path,stay_type")
       .in("property_id", rentals).gte("last_night", shiftDay(today, -1)).order("first_night").order("agenda_id").throwOnError(),
   ]);
-  const stays = internal.data.map(s => ({
-    guest_count: null, guest_adults: null, guest_children: null, guest_infants: null,
-    guest_photo_url: null, guest_name: s.label, property_id: s.property_id, check_in: s.first_night, check_out: shiftDay(s.last_night, 1),
+  const stays = await Promise.all(internal.data.map(async s => ({
+    guest_count: null, guest_adults: s.guest_adults, guest_children: s.guest_children, guest_infants: s.guest_infants,
+    guest_photo_url: s.photo_path ? (await db.storage.from("internal-stay-photos").createSignedUrl(s.photo_path,3600)).data?.signedUrl ?? null : null, guest_name: s.label, property_id: s.property_id, check_in: s.first_night, check_out: shiftDay(s.last_night, 1),
     check_in_time: s.check_in_time, check_out_time: s.check_out_time, notes: s.notes,
-  }));
+  })));
   return agendaEvents(houses, [...reservations.data, ...stays], [], today).flatMap(event =>
     "reservation" in event ? [{
       house: event.property.name, date: event.date, time: event.time,

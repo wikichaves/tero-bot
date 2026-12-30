@@ -50,6 +50,7 @@ export function parseQuoteSearch(p: Record<string, string | string[] | undefined
 
 export function availabilityUrl(search: QuoteSearch, includeDates = true) {
   const params = new URLSearchParams({
+    view: 'search',
     guests: String(search.guests),
     infants: String(infantCount(search.infants)),
     commission: String(search.commission),

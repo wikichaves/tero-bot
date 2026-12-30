@@ -31,7 +31,7 @@ export default function SearchForm({
   };
   const clearDates = () => {
     setForm(parseQuoteSearch({}));
-    router.push('/availability', { scroll: false });
+    router.push('/availability?view=search', { scroll: false });
   };
   const defaults = parseQuoteSearch({});
   const hasFilters = !!(form.checkIn || form.checkOut || form.pet || (form.children ?? 0) ||

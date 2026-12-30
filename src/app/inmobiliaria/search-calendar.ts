@@ -46,7 +46,7 @@ export async function loadSearchCalendar(ids: string[] | null, country: string):
   const [booked, blocks, imports] = await Promise.all([
     db.from('reservations').select('property_id,check_in,check_out').in('property_id', propertyIds)
       .neq('status', 'cancelled').lt('check_in', end).gt('check_out', start),
-    db.from('availability_blocks').select('property_id,start_date,end_date').in('property_id', propertyIds)
+    db.from('effective_availability_blocks').select('property_id,start_date,end_date').in('property_id', propertyIds)
       .lt('start_date', end).gt('end_date', start),
     db.from('availability_imports').select('property_id,start_date,end_date').in('property_id', propertyIds)
       .lt('start_date', end).gt('end_date', start),
