@@ -34,6 +34,8 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/locales";
 import type { Profile } from "@/lib/types";
 import { getAllowedPropertyIds } from "@/lib/auth/scope";
 import { getCameraSnapshots, parseCameraRequest } from "@/lib/cameras/snapshots";
+import { staffMovements } from "@/app/dashboard/staff-movements";
+import { canReadAgenda, agendaReply, parseStaffAgenda } from "./staff-agenda";
 import { tr } from "@/lib/i18n/messages";
 
 /**
@@ -585,6 +587,23 @@ async function autoReply(opts: {
 
   // Fail closed for agencies before tasks, expenses, climate or cameras.
   const availabilityProfile = await getProfile();
+  if (opts.messageType === "text" && availabilityProfile && canReadAgenda(availabilityProfile.role)
+      && !looksLikeCreateTaskCommand(opts.messageBody) && !looksLikeCreateExpenseCommand(opts.messageBody)) {
+    const query = parseStaffAgenda(opts.messageBody ?? "");
+    if (query) {
+      const locale = await getLocale();
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Montevideo" }).format(new Date());
+      let text: string;
+      try {
+        const rows = await staffMovements(availabilityProfile.id, today, availabilityProfile.role);
+        text = agendaReply(rows, query, today, locale);
+      } catch {
+        text = await tr(locale, "whatsapp.agendaError");
+      }
+      await sendAndPersist({ phoneNumberId: opts.phoneNumberId, peer: opts.peer, conversationId: opts.conversationId, text });
+      return;
+    }
+  }
   if (availabilityProfile?.role === "agency" || isAvailabilityQuery(opts.messageBody ?? "")) {
     let text = "No tenés acceso a consultas de inmobiliaria.";
     if (availabilityProfile) {

@@ -884,6 +884,8 @@
     }
   },
   "whatsapp": {
+    "agendaError": "Could not load the schedule. Please try again.",
+    "agendaMore": "See more at https://tero.bot/dashboard",
     "cameras": {
       "help": "*Cameras* (admin/manager)\n• _camaras_ — latest photos from your cameras\n• _camaras <name>_ — filter by camera or property\nExample: _camaras esquina_\nThese are saved photos, not live video; each shows its age.",
       "denied": "Cameras are available only to admins and managers with access to the property.",
@@ -893,8 +895,8 @@
       "failed": "Some photos could not be sent. View the latest snapshots at https://tero.bot/cameras or try again."
     },
     "help": {
-      "headerFull": "*{appName} Commands*\n\n*Consumption* (admin/manager)\n• _consumo_ — total summary (today + 7 days)\n• _consumo <name>_ — filter by property\nEx: _consumo merced_ or _consumo 14 julio_\n\n*Rooms* (admin/manager)\n• _ambientes_ — avg T/H over the last 24 h per room\n\n*Tasks*\n• _tareas_ — your pending tasks\n• _tarea <description>_ — create a new task\nEx: _tarea the bathroom tap broke_\n• send a *photo* (with or without caption) → auto-creates a task\n\n*Help*\n• _ayuda_ — this list",
-      "headerStaff": "*{appName} Commands*\n\n*Tasks*\n• _tareas_ — your pending tasks\n• _tarea <description>_ — create a task (assigned to you)\nEx: _tarea the bathroom tap broke_\n• send a *photo* → auto-creates a task\n\n*Help*\n• _ayuda_ — this list",
+      "headerFull": "*{appName} Commands*\n\n*Schedule*\n• _check-ins_, _check-outs_ or _schedule_\n• _notes Casa 2_ or _departures tomorrow_\n\n*Consumption* (admin/manager)\n• _consumo_ — total summary (today + 7 days)\n• _consumo <name>_ — filter by property\nEx: _consumo merced_ or _consumo 14 julio_\n\n*Rooms* (admin/manager)\n• _ambientes_ — avg T/H over the last 24 h per room\n\n*Tasks*\n• _tareas_ — your pending tasks\n• _tarea <description>_ — create a new task\nEx: _tarea the bathroom tap broke_\n• send a *photo* (with or without caption) → auto-creates a task\n\n*Help*\n• _ayuda_ — this list",
+      "headerStaff": "*{appName} Commands*\n\n*Schedule*\n• _check-ins_, _check-outs_ or _schedule_\n• _notes Casa 2_ or _departures tomorrow_\n\n*Tasks*\n• _tareas_ — your pending tasks\n• _tarea <description>_ — create a task (assigned to you)\nEx: _tarea the bathroom tap broke_\n• send a *photo* → auto-creates a task\n\n*Help*\n• _ayuda_ — this list",
       "headerGuest": "*{appName} Commands*\n\n*Rooms*\n• _ambientes_ — avg T/H over the last 24 h per room\n\n*Help*\n• _ayuda_ — this list"
     },
     "myTasks": {
