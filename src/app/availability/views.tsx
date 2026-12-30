@@ -7,7 +7,7 @@ export async function AvailabilityViews({ params, active }: {
 }) {
   const t = await getTranslations('availability');
   return <nav className="grid min-h-9 w-fit max-w-full grid-cols-3 gap-0.5 rounded-lg border border-border bg-muted p-0.5" aria-label={t('view')}>
-    {(['search', 'compare', 'calendar'] as const).map(view => <Link
+    {(['compare', 'search', 'calendar'] as const).map(view => <Link
       key={view}
       scroll={false}
       aria-current={active === view ? 'page' : undefined}

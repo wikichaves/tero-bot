@@ -1739,6 +1739,7 @@
     "submit": "Guardar lead"
   },
   "reservationsPage": {
+    "localBookings": "Reservas internas y directas",
     "internal": "Uso interno",
     "nights": "Noches del {start} al {end} inclusive",
     "blocked": "Las fechas coinciden con un bloqueo o una reserva. Revisá Disponibilidad antes de guardar.",
@@ -1787,6 +1788,28 @@
   },
   "availability": {
     "stayInfo": {
+      "convert": "Convertir en reserva",
+      "edit": "Editar reserva",
+      "direct": "Reserva directa",
+      "type": "Tipo de reserva",
+      "name": "Nombre del huésped o grupo",
+      "photo": "Foto opcional",
+      "start": "Entrada",
+      "end": "Salida",
+      "check_in_time": "Hora de entrada",
+      "check_out_time": "Hora de salida",
+      "guest_adults": "Adultos",
+      "guest_children": "Niños",
+      "guest_infants": "Bebés",
+      "amount": "Importe opcional",
+      "currency": "Moneda",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "revert": "Volver a bloqueo",
+      "confirm": "¿Eliminar los datos de esta reserva y dejar solo el bloqueo original?",
+      "failed": "No se pudo guardar. Revisá las fechas, la foto y que el bloqueo siga disponible.",
+      "warning": "El bloqueo original cambió o desapareció. La reserva sigue en tero.bot. Revisá la disponibilidad en el calendario de origen.",
+
       "internal": "Uso interno",
       "people": "Huéspedes",
       "unknown": "Sin informar",

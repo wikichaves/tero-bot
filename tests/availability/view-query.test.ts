@@ -4,10 +4,10 @@ import { availabilityView, availabilityViewUrl } from '../../src/app/availabilit
 
 const query = (url: string) => new URL(url, 'https://example.com').searchParams;
 
-test('search stays the default and legacy calendar links still resolve', () => {
-  assert.equal(availabilityView({}), 'search');
-  assert.equal(availabilityView({ view: 'bad' }), 'search');
-  assert.equal(availabilityView({ view: ['compare'] }), 'search');
+test('comparison is the default and legacy calendar links still resolve', () => {
+  assert.equal(availabilityView({}), 'compare');
+  assert.equal(availabilityView({ view: 'bad' }), 'compare');
+  assert.equal(availabilityView({ view: ['compare'] }), 'compare');
   assert.equal(availabilityView({ view: 'compare' }), 'compare');
   assert.equal(availabilityView({ view: 'calendar', property: 'house' }), 'calendar');
 });
@@ -16,7 +16,7 @@ test('comparison and calendar drop quote filters and start with all houses', () 
   for (const view of ['compare', 'calendar'] as const) {
   const p = query(availabilityViewUrl({
     checkIn: '2026-12-26', checkOut: '2027-01-05',
-    arrival: '2026-12-26', departure: '2027-01-05',
+    view: 'search', arrival: '2026-12-26', departure: '2027-01-05',
     guests: '3', children: '1', infants: '1', pet: '1', commission: '15.5', property: 'house',
   }, view));
   assert.equal(p.get('view'), view);
@@ -50,4 +50,8 @@ test('calendar selection and period are retained', () => {
   assert.equal(p.get('property'), 'house');
   assert.equal(p.get('month'), '2027-02');
   assert.equal(p.get('months'), '3');
+});
+
+test('search links explicitly select the second tab', () => {
+  assert.equal(availabilityView({view:'search'}), 'search');
 });

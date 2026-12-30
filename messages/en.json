@@ -1739,6 +1739,7 @@
     "submit": "Save lead"
   },
   "reservationsPage": {
+    "localBookings": "Internal and direct bookings",
     "internal": "Internal use",
     "nights": "Nights from {start} through {end} inclusive",
     "blocked": "These dates overlap a block or reservation. Check Availability before saving.",
@@ -1787,6 +1788,28 @@
   },
   "availability": {
     "stayInfo": {
+      "convert": "Convert to reservation",
+      "edit": "Edit reservation",
+      "direct": "Direct booking",
+      "type": "Booking type",
+      "name": "Guest or group name",
+      "photo": "Optional photo",
+      "start": "Arrival",
+      "end": "Departure",
+      "check_in_time": "Check-in time",
+      "check_out_time": "Check-out time",
+      "guest_adults": "Adults",
+      "guest_children": "Children",
+      "guest_infants": "Infants",
+      "amount": "Optional amount",
+      "currency": "Currency",
+      "save": "Save",
+      "cancel": "Cancel",
+      "revert": "Restore block",
+      "confirm": "Remove the booking details and keep only the original block?",
+      "failed": "Could not save. Check the dates, photo and original block.",
+      "warning": "The original block changed or disappeared. The booking remains in tero.bot. Check availability in the source calendar.",
+
       "internal": "Internal stay",
       "people": "Guests",
       "unknown": "Not provided",

@@ -40,7 +40,7 @@ export async function loadAvailability(month: string) {
   const ids = (properties ?? []).map(p => p.id);
   const [manual, blocks, imported, rates, sync] = await Promise.all([
     db.from("reservations").select("id,property_id,check_in,check_out").in("property_id",ids).neq("status","cancelled").lt("check_in",until).gt("check_out",days[0]),
-    db.from("availability_blocks").select("id,property_id,start_date,end_date").in("property_id",ids).lt("start_date",until).gt("end_date",days[0]),
+    db.from("effective_availability_blocks").select("id,property_id,start_date,end_date").in("property_id",ids).lt("start_date",until).gt("end_date",days[0]),
     db.from("availability_imports").select("uid,property_id,start_date,end_date,kind").in("property_id",ids).lt("start_date",until).gt("end_date",days[0]),
     db.from("seasonal_rates").select("id,property_id,start_date,end_date,amount,currency").in("property_id",ids).lt("start_date",until).gt("end_date",days[0]),
     db.from("availability_sync").select("property_id,last_success_at,failed,source_hash").in("property_id",ids),

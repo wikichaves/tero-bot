@@ -38,7 +38,7 @@ export async function loadQuoteOptions(search: QuoteSearch, allowedIds: string[]
     const [booked, blocks, imports, sync] = await Promise.all([
       db.from('reservations').select('property_id').in('property_id', ids)
         .neq('status', 'cancelled').lt('check_in', checkOut).gt('check_out', checkIn),
-      db.from('availability_blocks').select('property_id').in('property_id', ids)
+      db.from('effective_availability_blocks').select('property_id').in('property_id', ids)
         .lt('start_date', checkOut).gt('end_date', checkIn),
       db.from('availability_imports').select('property_id').in('property_id', ids)
         .lt('start_date', checkOut).gt('end_date', checkIn),

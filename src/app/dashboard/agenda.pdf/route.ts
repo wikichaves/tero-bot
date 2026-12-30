@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       db.from("properties").select("id,name").in("id", ids).eq("is_rental", true).throwOnError(),
       db.from("reservations").select("property_id,check_in,check_out,check_in_time,check_out_time,guest_name,guest_photo_url,guest_location,guest_count,guest_adults,guest_children,guest_infants,notes")
         .in("property_id", ids).neq("status", "cancelled").gte("check_out", start).order("check_in").order("id").throwOnError(),
-      admin.from("internal_stay_labels").select("agenda_id,property_id,label,first_night,last_night,check_in_time,check_out_time,notes")
+      admin.from("internal_stay_labels").select("agenda_id,property_id,label,first_night,last_night,check_in_time,check_out_time,notes,guest_adults,guest_children,guest_infants,photo_path,stay_type")
         .in("property_id", ids).gte("last_night", shiftDay(start, -1)).order("first_night").order("agenda_id").throwOnError(),
     ]);
     const events = agendaEvents(properties.data, reservations.data, stays.data, start)
@@ -53,8 +53,8 @@ export async function GET(request: Request) {
       if ("stay" in event) {
         const s = event.stay;
         const { data } = await admin.storage.from("internal-stay-photos")
-          .createSignedUrl(`${s.property_id}/${s.first_night}_${s.last_night}`, 120);
-        return { ...base, guest: s.label, photo: data?.signedUrl, detail: internal("internal"), notes: s.notes };
+          .createSignedUrl(s.photo_path ?? `${s.property_id}/${s.first_night}_${s.last_night}`, 120);
+        return { ...base, guest: s.label, photo: data?.signedUrl, detail: await formatGuestGroup({guest_count:null,guest_adults:s.guest_adults ?? null,guest_children:s.guest_children ?? null,guest_infants:s.guest_infants ?? null}) || (s.stay_type==="direct" ? "" : internal("internal")), notes: s.notes };
       }
       const r = event.reservation;
       return { ...base, guest: r.guest_name || t("guest"), photo: r.guest_photo_url,

@@ -139,7 +139,7 @@ export default async function DashboardPage({ searchParams }: {
     tasksQuery,
     (profile.role === "admin" || profile.role === "gestor") && countryPropertyIds.length
       ? createAdminClient().from("internal_stay_labels")
-          .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes")
+          .select("property_id,label,first_night,last_night,agenda_id,check_in_time,check_out_time,notes,guest_adults,guest_children,guest_infants,photo_path,stay_type")
           .in("property_id", countryPropertyIds)
           .gte("last_night", shiftDay(todayIso, -1))
           .order("first_night").order("agenda_id")
@@ -425,16 +425,16 @@ async function InternalMovement({ query, property, stay, dateField, time }: {
   query: string; property: DashboardProperty; stay: InternalStay; dateField: "check_in" | "check_out"; time: string | null;
 }) {
   const { data } = await createAdminClient().storage.from("internal-stay-photos")
-    .createSignedUrl(`${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
+    .createSignedUrl(stay.photo_path ?? `${property.id}/${stay.first_night}_${stay.last_night}`, 3600);
   return <ReservationRow query={query} property={property} dateField={dateField} time={time} row={{
-    internal: true, id: stay.agenda_id, guest_name: stay.label, guest_photo_url: data?.signedUrl,
+    internal: true, groupStr: await formatGuestGroup({guest_count:null,guest_adults:stay.guest_adults ?? null,guest_children:stay.guest_children ?? null,guest_infants:stay.guest_infants ?? null}), id: stay.agenda_id, guest_name: stay.label, guest_photo_url: data?.signedUrl,
     guest_location: null, notes: stay.notes, check_in: stay.first_night,
     check_out: shiftDay(stay.last_night, 1),
   }} />;
 }
 
 type InternalRow = Pick<Reservation, "id" | "guest_name" | "guest_location" | "notes" | "check_in" | "check_out"> & {
-  internal: true;
+  internal: true; groupStr: string | null;
   guest_photo_url?: string;
 };
 
@@ -457,7 +457,7 @@ async function ReservationRow({
   const arrival = dateField === "check_in";
   const Icon = arrival ? LogIn : LogOut;
   const internal = "internal" in row;
-  const groupStr = internal ? null : await formatGuestGroup(row);
+  const groupStr = internal ? row.groupStr : await formatGuestGroup(row);
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.25fr)_auto]">
       <div className="text-sm font-medium tabular-nums">

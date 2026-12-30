@@ -67,7 +67,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
     </form>
     <nav aria-label={t("period")} className="flex flex-wrap gap-2">{(["all", "current", "future", "past", "cancelled"] as const).map(value => <Link key={value} href={href(1, value)} aria-current={period === value ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm ${period === value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{t(value)}</Link>)}</nav>
     {stays.length > 0 && <section className="space-y-3">
-      <h2 className="text-xl">{t("internal")}</h2>
+      <h2 className="text-xl">{t("localBookings")}</h2>
       {stays.map(stay => <div key={[stay.property_id, stay.first_night, stay.last_night].join("-")} className="space-y-1 rounded-xl border bg-card p-4">
         <p className="font-medium">{stay.label} · {propertyMap.get(stay.property_id)?.name}</p>
         <p className="text-sm text-muted-foreground">{t("nights", { start: date(stay.first_night), end: date(stay.last_night) })}</p>

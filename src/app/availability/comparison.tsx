@@ -39,7 +39,11 @@ export async function AvailabilityComparison({ today, focusToday, calendars, pro
     const [guests, groups] = await Promise.all([
       db.from("reservations").select("id,guest_name,guest_photo_url,guest_count,guest_adults,guest_children,guest_infants,notes,check_in_time,check_out_time").in("property_id", ids)
         .neq("status","cancelled").lte("check_in", days.at(-1)!).gt("check_out", days[0]),
-      db.from("internal_stay_labels").select("property_id,first_night,last_night,label,notes,check_in_time,check_out_time")
+      db.from("converted_stays").select([
+        "property_id,first_night,last_night,label,notes,check_in_time,check_out_time,block_origin,missing_block",
+        "guest_adults,guest_children,guest_infants,photo_path,stay_type",
+        ...(calendars[0].viewer.admin ? ["agenda_id,amount,currency"] : []),
+      ].join(","))
         .in("property_id", ids).lte("first_night", days.at(-1)!).gte("last_night", days[0]),
     ]);
     for (const guest of guests.data ?? []) {
@@ -47,13 +51,17 @@ export async function AvailabilityComparison({ today, focusToday, calendars, pro
       if (guest.guest_name) names.set(guest.id, guest.guest_name);
       if (guest.guest_name?.trim() && guest.guest_photo_url) photos.set(guest.id, guest.guest_photo_url);
     }
-    labels = await Promise.all((groups.data ?? []).map(async group => {
+    if (groups.error) throw groups.error;
+    const rows = (groups.data ?? []) as unknown as (StayLabel & {photo_path:string|null})[];
+    labels = await Promise.all(rows.map(async group => {
+      if (group.block_origin && !group.photo_path) return group;
       const { data } = await db.storage.from("internal-stay-photos")
-        .createSignedUrl(`${group.property_id}/${group.first_night}_${group.last_night}`, 3600);
+        .createSignedUrl(group.photo_path ?? `${group.property_id}/${group.first_night}_${group.last_night}`, 3600);
       return { ...group, photo: data?.signedUrl };
     }));
   }
   return <section className="min-w-0 space-y-3">
+    {labels.filter(g=>g.missing_block).map(g=><p key={g.property_id+g.first_night} className="text-sm text-status-warning">{g.label} · {t("stayInfo.warning")}</p>)}
     {visibleProperties.length > 0 && <ComparisonScroll key={month} label={t("compare")} focusToday={focusToday}>
       <table className="w-max border-separate border-spacing-0 text-xs tabular-nums">
         <caption className="sr-only">{t("compare")}</caption>
@@ -86,7 +94,11 @@ export async function AvailabilityComparison({ today, focusToday, calendars, pro
             const status = cell?.displayKind ?? (p.known ? "available" : "unknown");
             if (cell) {
               if (!cell.span) return null;
-              const guest = !cell.group && cell.event.kind === "reservation" ? details.get(cell.event.id) : undefined;
+              const guest = cell.group ? {
+                guest_count:null, guest_adults:cell.group.guest_adults ?? null,
+                guest_children:cell.group.guest_children ?? null, guest_infants:cell.group.guest_infants ?? null,
+                notes:cell.group.notes ?? null, check_in_time:cell.group.check_in_time ?? null, check_out_time:cell.group.check_out_time ?? null,
+              } : cell.event.kind === "reservation" ? details.get(cell.event.id) : undefined;
               const photo = cell.group?.photo ?? (guest && photos.get(cell.event.id));
               const content = (
                 <span className="sticky left-32 flex w-fit max-w-full items-center gap-1.5 px-1.5 font-medium sm:left-44">
@@ -100,7 +112,7 @@ export async function AvailabilityComparison({ today, focusToday, calendars, pro
               return <td key={day} colSpan={cell.span} className="border-b px-0.5 py-1">
                 <div className={`relative h-8 rounded-md ${occupiedColors[cell.displayKind]}`}>
                   {calendars[0].viewer.canSeeNames
-                    ? <StayDialog property={p.name} cell={cell} guest={guest} photo={photo}>{content}</StayDialog>
+                    ? <StayDialog admin={calendars[0].viewer.admin} property={p.name} cell={cell} guest={guest} photo={photo}>{content}</StayDialog>
                     : <span className="absolute inset-0 flex items-center">{content}</span>}
                 </div>
               </td>;
