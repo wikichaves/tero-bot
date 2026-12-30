@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { staffMovements } from "@/app/dashboard/staff-movements";
 import type { Locale } from "@/i18n/locales";
+import { groupDetail } from "@/app/dashboard/guest-total";
 import { shiftDay } from "@/app/dashboard/agenda";
 import { formatAgendaTime } from "@/app/dashboard/agenda-time-format";
 import es from "../../../../messages/es.json";
@@ -21,7 +22,8 @@ export function parseStaffAgenda(text: string) {
   const arrival = /\b(?:checki? ?ins?|in outs?|llegadas?|entradas?|arrivals?)\b/.test(q);
   const departure = /\b(?:check ?outs?|in outs?|salidas?|departures?|check ?ins? (?:y )?outs?)\b/.test(q);
   const notes = /\b(?:notas?|notes?|pedidos? especiales?|camas?)\b/.test(q);
-  if (!arrival && !departure && !notes && !/\b(?:agenda|horarios?|schedule)\b/.test(q)) return null;
+  const size = /^(?:(?:cuantas?|cuantos?|cantidad de) )?(?:personas?|toallas?|huespedes?)\b/.test(q);
+  if (!arrival && !departure && !notes && !size && !/\b(?:agenda|horarios?|schedule)\b/.test(q)) return null;
   const house = q.match(/\b(?:casa\s*(?:bosque\s*)?|bosque\s*)(\d+)\b/)?.[1];
   return {
     kind: arrival === departure ? null : arrival ? "check_in" : "check_out",
@@ -80,8 +82,10 @@ export function agendaReply(rows: Awaited<ReturnType<typeof staffMovements>>,
       ? label.charAt(0).toUpperCase() + label.slice(1).replace(",", "")
       : label;
     const notes = row.notes.length > 500 ? row.notes.slice(0, 500) + "…" : row.notes;
+    const guest = row.guest?.trim().replace(/\s+/g, " ").slice(0, 100);
+    const name = guest && !/^[?—–-]+$/.test(guest) ? guest + " · " : "";
     const line = "\n\n*" + row.house + "* · " + day + "\n" +
-      (arrival ? t.checkInLabel : t.checkOutLabel) + " · " + time + (notes ? "\n" + notes : "");
+      (arrival ? t.checkInLabel : t.checkOutLabel) + " · " + time + "\n" + name + groupDetail(row, locale === "es" ? es : en) + (notes ? "\n" + notes : "");
     if (reply.length + line.length > 3900) return more(start, offset + count);
     reply += line;
     count++;

@@ -291,6 +291,9 @@
   },
   "dashboard": {
     "staffSearch": "Casa, fecha o nota",
+    "peopleOne": "{n} persona",
+    "peopleOther": "{n} personas",
+    "peopleUnknown": "Cantidad a confirmar",
     "staffDefaultTime": "{time} (habitual)",
     "staffNoTime": "Hora a confirmar",
     "staffLoadError": "No se pudo cargar la agenda. Actualizá la página.",
