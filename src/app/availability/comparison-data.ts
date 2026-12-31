@@ -1,6 +1,6 @@
 import type { Reservation } from "@/lib/types";
 
-export type GuestDetails = Pick<Reservation, "guest_count" | "guest_adults" | "guest_children" | "guest_infants" | "notes" | "check_in_time" | "check_out_time">;
+export type GuestDetails = Pick<Reservation, "guest_count" | "guest_adults" | "guest_children" | "guest_infants" | "notes" | "check_in_time" | "check_out_time"> & { source?: string };
 
 export function localDay(now: Date) {
   return new Intl.DateTimeFormat("en-CA", {
