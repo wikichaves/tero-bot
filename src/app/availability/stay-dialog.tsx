@@ -1,3 +1,4 @@
+import { CancelStay } from "./cancel-stay";
 import { StayEditor } from "./stay-editor";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -61,6 +62,10 @@ export async function StayDialog({ admin, cell, property, guest, photo, children
       </dl>
       {group?.missing_block && <p className="text-status-warning">{t("stayInfo.warning")}</p>}
       {admin && (group || event.kind==="block") && <StayEditor property={event.property_id} start={start} end={end} stay={group}/>}
+      {admin && (group?.agenda_id || (!group && event.kind === "reservation" && guest?.source === "manual")) &&
+        <CancelStay target={{property: event.property_id, id: group?.agenda_id ?? event.id,
+          kind: group ? "stay" : "manual", start, end}}
+          summary={`${title} · ${property} · ${date(start)} – ${date(end)}`} />}
     </DialogContent>
   </Dialog>;
 }
