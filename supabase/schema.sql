@@ -1974,11 +1974,24 @@ create or replace view public.converted_stays as
 revoke all on public.effective_availability_blocks, public.converted_stays from public,anon,authenticated;
 grant select on public.effective_availability_blocks, public.converted_stays to service_role;
 
+create table if not exists public.local_stay_cancellations (
+  kind text not null check(kind in ('stay','manual')),
+  stay_id uuid not null, property_id uuid not null, cancelled_by uuid not null,
+  cancelled_at timestamptz not null default now(), snapshot jsonb not null,
+  primary key(kind,stay_id)
+);
+alter table public.local_stay_cancellations enable row level security;
+revoke all on public.local_stay_cancellations from public,anon,authenticated;
+grant select,insert on public.local_stay_cancellations to service_role;
+
 create or replace function public.guard_converted_stay() returns trigger
 language plpgsql set search_path=public as $$
 begin
   if tg_op='DELETE' then
     perform pg_advisory_xact_lock(hashtextextended(old.property_id::text,781));
+    if exists(select 1 from public.local_stay_cancellations c where c.kind='stay'
+      and c.stay_id=old.agenda_id and c.property_id=old.property_id and c.snapshot=to_jsonb(old))
+      then return old; end if;
     if old.block_origin is null or exists(select from converted_stays where agenda_id=old.agenda_id and missing_block)
       then raise exception 'Original block missing'; end if;
     return old;
@@ -2001,6 +2014,39 @@ begin
     then raise exception 'Stay overlap'; end if;
   return new;
 end $$;
+
+
+create or replace function public.cancel_local_stay(p_kind text,p_id uuid,p_property uuid,p_start date,p_end date,p_actor uuid)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+declare original jsonb;
+begin
+  if not exists(select 1 from public.profiles where id=p_actor and role='admin') then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_property::text,781));
+  if p_kind='stay' then
+    select to_jsonb(s) into original from public.internal_stay_labels s
+      where agenda_id=p_id and property_id=p_property and first_night=p_start
+        and last_night=p_end-1 and stay_type in ('internal','direct') for update;
+  elsif p_kind='manual' then
+    select to_jsonb(r) into original from public.reservations r
+      where id=p_id and property_id=p_property and check_in=p_start and check_out=p_end
+        and source='manual' and status<>'cancelled' for update;
+  else return false;
+  end if;
+  if original is null then return false; end if;
+  insert into public.local_stay_cancellations(kind,stay_id,property_id,cancelled_by,snapshot)
+    values(p_kind,p_id,p_property,p_actor,original);
+  if p_kind='stay' then
+    delete from public.internal_stay_labels where agenda_id=p_id and property_id=p_property;
+  else
+    update public.reservations set status='cancelled'
+      where id=p_id and property_id=p_property and source='manual' and status<>'cancelled';
+  end if;
+  if not found then raise exception 'Stay changed'; end if;
+  return true;
+end $$;
+revoke all on function public.cancel_local_stay(text,uuid,uuid,date,date,uuid) from public,anon,authenticated;
+grant execute on function public.cancel_local_stay(text,uuid,uuid,date,date,uuid) to service_role;
+notify pgrst,'reload schema';
 drop trigger if exists guard_conversion on public.internal_stay_labels;
 create trigger guard_conversion before insert or delete or update of property_id,first_night,last_night on public.internal_stay_labels
 for each row execute function public.guard_converted_stay();
