@@ -37,7 +37,7 @@ export async function AvailabilityComparison({ today, focusToday, calendars, pro
     const db = createAdminClient();
     const ids = visibleProperties.map(p => p.id);
     const [guests, groups] = await Promise.all([
-      db.from("reservations").select("id,guest_name,guest_photo_url,guest_count,guest_adults,guest_children,guest_infants,notes,check_in_time,check_out_time").in("property_id", ids)
+      db.from("reservations").select("id,source,guest_name,guest_photo_url,guest_count,guest_adults,guest_children,guest_infants,notes,check_in_time,check_out_time").in("property_id", ids)
         .neq("status","cancelled").lte("check_in", days.at(-1)!).gt("check_out", days[0]),
       db.from("converted_stays").select([
         "property_id,first_night,last_night,label,notes,check_in_time,check_out_time,block_origin,missing_block",
