@@ -29,6 +29,8 @@ type Result = {
 export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
   const denied = requireCronSecret(req);
   if (denied) return denied;
+  let deferred = 0;
+  const budget = new Error("Archive run budget");
   let quota = false;
   const now = Date.now(),
     results: CronSnapshotResult[] = [];
@@ -49,18 +51,22 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
     const devices = data.filter((d) => !allowed || allowed.includes(d.id));
     if (!devices.length) throw Error();
     const shift = Math.floor(now / 600000) % devices.length;
-    for (const device of [
-      ...devices.slice(shift),
-      ...devices.slice(0, shift),
-    ]) {
-      try {
+    // Oldest window first; rotation breaks ties.
+    const queue = await Promise.all(
+      [...devices.slice(shift), ...devices.slice(0, shift)].map(async (device) => {
         const { data: last, error } = await db
           .from("breaker_blocks")
-          .select("end_ms,payload")
+          .select("end_ms,payload,received_at")
           .eq("device_id", device.id)
           .order("start_ms", { ascending: false })
           .limit(1)
           .maybeSingle();
+        return { device, last, error };
+      }),
+    );
+    queue.sort((a, b) => (a.last?.end_ms ?? 0) - (b.last?.end_ms ?? 0));
+    for (const { device, last, error } of queue) {
+      try {
         if (error) throw error;
         const { from, to } = windowFor(now, last?.end_ms);
         const compact =
@@ -82,8 +88,8 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
           const seen = new Set<string>();
           let cursor: string | undefined;
           do {
-            if (calls >= 22 || Date.now() - now > 49000 || pages.length >= 8)
-              throw Error();
+            if (pages.length >= 8) throw Error();
+            if (calls >= 22 || Date.now() - now > 49000) throw budget;
             if (calls) await wait(1500);
             calls++;
             const res: Result = await tuyaFetch<Result>("GET", base + "/logs", {
@@ -162,6 +168,18 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
         lag = Math.max(lag, now - to);
         results.push({ ok: true, inserted: true });
       } catch (error) {
+        // Never advance partial blocks. Keep alerting on stalled devices.
+        if (
+          error === budget &&
+          last &&
+          now - Date.parse(last.received_at) < 30 * 60_000 &&
+          results.some((r) => r.inserted)
+        ) {
+          deferred++;
+          lag = Math.max(lag, now - last.end_ms);
+          results.push({ ok: true, reason: "Deferred to next run" });
+          continue;
+        }
         if (isTuyaQuota(error)) {
           quota = true;
           while (results.length < devices.length)
@@ -192,10 +210,10 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
     new Date(now).toISOString(),
     results,
     Date.now() - now,
-    { calls, rows, lag },
+    { calls, rows, deferred, lag },
   );
   return Response.json(
-    { calls, rows, lag, failed, ...(quotaOnly ? { error: quotaMessage } : {}) },
+    { calls, rows, deferred, lag, failed, ...(quotaOnly ? { error: quotaMessage } : {}) },
     { status: failed ? 503 : 200 },
   );
 });
