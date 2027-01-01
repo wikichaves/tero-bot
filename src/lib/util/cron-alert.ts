@@ -88,9 +88,8 @@ function summarizeErrorText(raw: string): string {
 }
 
 // Shared across both schedules and serverless instances. Fail open on storage errors.
-async function claimQuotaAlert(now: number) {
+async function claimAlert(now: number, incident: string) {
   const table = () => createAdminClient().from("cron_alert_cooldowns");
-  const incident = "tuya-iot-core-quota";
   const claimed_at = new Date(now).toISOString();
   const inserted = await table().insert({ incident, claimed_at });
   if (inserted.error) {
@@ -132,7 +131,7 @@ async function notifyAdminCronFailure(opts: {
   if (quotaAlert(opts.cronName, errMsg)) {
     let release;
     try {
-      release = await claimQuotaAlert(Date.now());
+      release = await claimAlert(Date.now(), "tuya-iot-core-quota");
       if (!release) return;
     } catch {
       console.warn("[cron-alert] quota cooldown unavailable");
@@ -147,6 +146,37 @@ async function notifyAdminCronFailure(opts: {
         console.warn("[cron-alert] quota retry unavailable"),
       );
     return;
+  }
+  if (opts.cronName === "breaker-archive" && errMsg.startsWith("HTTP 503: ")) {
+    try {
+      const { pending, failed } = JSON.parse(errMsg.slice(10));
+      if (
+        Array.isArray(pending) && pending.length > 0 &&
+        pending.length === failed &&
+        pending.every((key) => typeof key === "string" && /^[a-f0-9-]{36}$/i.test(key))
+      ) {
+        const claims = [];
+        for (const key of pending) {
+          const release = await claimAlert(Date.now(), "breaker-archive:" + key);
+          if (release) claims.push(release);
+        }
+        if (!claims.length) return;
+        let sent = false;
+        try {
+          sent = Boolean(await sendTelegramMessage({
+            chatId,
+            text: "⚠️ Historial eléctrico incompleto. Medidores pendientes: " + failed +
+              ". Tero sigue reintentando. Si persiste, te avisamos en 6 horas.",
+            token: getOpsBotToken(),
+          }));
+        } finally {
+          if (!sent) await Promise.allSettled(claims.map((release) => release()));
+        }
+        return;
+      }
+    } catch {
+      console.warn("[cron-alert] archive cooldown unavailable");
+    }
   }
   const stack = opts.error instanceof Error ? opts.error.stack : undefined;
 

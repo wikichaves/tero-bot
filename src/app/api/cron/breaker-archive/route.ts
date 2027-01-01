@@ -212,8 +212,9 @@ export const GET = withCronAlerts("breaker-archive", async (req: Request) => {
     Date.now() - now,
     { calls, rows, deferred, lag },
   );
+  const pending = results.filter((r) => !r.ok && r.device_name).map((r) => r.device_name);
   return Response.json(
-    { calls, rows, deferred, lag, failed, ...(quotaOnly ? { error: quotaMessage } : {}) },
+    { calls, rows, deferred, lag, failed, pending, ...(quotaOnly ? { error: quotaMessage } : {}) },
     { status: failed ? 503 : 200 },
   );
 });
